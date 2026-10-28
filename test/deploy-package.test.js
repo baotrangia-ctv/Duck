@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const windows = process.platform === "win32";
@@ -37,13 +37,29 @@ function fixture() {
     "GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3030/auth/google/callback",
   ];
   writeFileSync(join(root, ".env"), lines.join("\n") + "\n");
-  return { root, zip: join(root, "deploy.zip") };
+  // Exercise the real clean-revision guard without depending on the developer's worktree.
+  const repo = join(root, "source");
+  const fixtureScript = join(repo, ".agents/skills/deploy-duck/scripts/build-demo-zip.ps1");
+  mkdirSync(dirname(fixtureScript), { recursive: true });
+  writeFileSync(fixtureScript, readFileSync(script));
+  for (const path of ["server.js", "package.json", "src/fixture.js", "rules/fixture.md", "public/index.html"]) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), "offline source fixture\n");
+  }
+  const git = (args) => {
+    const result = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git(["init", "--initial-branch=master"]);
+  git(["add", "server.js", "package.json", "src", "rules", "public"]);
+  git(["-c", "user.name=Offline Test", "-c", "user.email=offline@example.invalid", "commit", "-m", "test: create offline fixture"]);
+  return { root, repo, script: fixtureScript, zip: join(root, "deploy.zip") };
 }
 
 function build(context, extra = []) {
   const env = { ...process.env };
   for (const key of runtimeKeys) delete env[key];
-  return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script,
+  return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", context.script,
     ...(extra.includes("-Extractor") ? [] : ["-Extractor", "rules"]), "-ConfigRoot", context.root, "-OutputZip", context.zip, ...extra], { encoding: "utf8", env });
 }
 

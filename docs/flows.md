@@ -180,6 +180,9 @@ error is recorded instead of messaging the Creator.
    `processTask` intercepts the command before quote handling, update intent, extraction, or
    draft creation. Matching thread replies are also accepted. Matching ignores Vietnamese
    diacritics and permits leading mentions, optional `#` IDs, spaces, commas and semicolons.
+   Multiword display names (such as `@Duck Tasks`) are removed using verified leading
+   `mentioned_list` positions and names from the callback, before matching the command.
+   Single-word mentions remain supported without metadata; arbitrary prose prefixes are rejected.
    IDs are positive safe integers, deduplicated in order and capped at 50; an empty or invalid
    list falls through to the existing message flow.
 2. `handleTaskReminder` requires configured/authorized Sheets and configured SeaTalk, then

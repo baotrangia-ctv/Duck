@@ -37,7 +37,10 @@ test("server intercepts reminders before quote, intent, extraction or draft rout
   const context = setup();
   context.globals.detectTaskIntent = () => { throw new Error("must intercept before intent"); };
   const process = serverFunction("processTask", "sendConfirmationResult", context.globals);
-  await process({ parsed: { text: "@Duck_Test Các task sau cần remind: 2,3", quotedMessageId: "unrelated" } });
+  await process({
+    parsed: { text: "@Duck Tasks Các task sau cần remind: 2,3", quotedMessageId: "unrelated" },
+    payload: { event: { message: { text: { mentioned_list: [{ username: "Duck Tasks", location: 0, length: 11 }] } } } },
+  });
   assert.deepEqual(context.sent.map(({ code }) => code), ["memory-code", "lookup-code"]);
   assert.equal(context.replies.length, 1);
   assert.match(context.replies[0], /#2, #3/);
@@ -76,6 +79,10 @@ test("thread reply filter accepts reminders and existing updates and ignores ord
   const shouldProcess = serverFunction("shouldProcessMessage", "handleWebhook", { parseReminderCommand, detectTaskIntent });
   const record = (text) => ({ parsed: { kind: "message", eventType: "new_message_received_from_thread", text } });
   assert.equal(shouldProcess(record("Các task sau cần remind: 2")), true);
+  assert.equal(shouldProcess({
+    ...record("@Duck Tasks Các task sau cần remind: 10, 15, 16"),
+    payload: { event: { message: { text: { mentioned_list: [{ username: "Duck Tasks", location: 0, length: 11 }] } } } },
+  }), true);
   assert.equal(shouldProcess(record("Đổi status task 5 sang DONE")), true);
   assert.equal(shouldProcess(record("cảm ơn")), false);
 });

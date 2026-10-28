@@ -11,6 +11,24 @@ test("reminder command accepts accents, mentions, mixed separators, deduplicatio
   }
 });
 
+test("reminder command removes multiword display names using verified leading SeaTalk mention spans", () => {
+  const text = "@Duck Tasks Các task sau cần remind: 10, 15, 16";
+  const payload = (mentioned_list) => ({ event: { message: { text: { mentioned_list } } } });
+  const mention = { username: "Duck Tasks", location: 0, length: 11 };
+  assert.deepEqual(parseReminderCommand(text, payload([mention])), { taskIds: [10, 15, 16] });
+  assert.deepEqual(parseReminderCommand("@Duck Tasks\nCác task sau cần remind: 8", payload([mention])), { taskIds: [8] });
+  const prefix = "  @Duck Tasks @Vịt 🦆 ";
+  assert.deepEqual(parseReminderCommand(`${prefix}Các task sau cần remind: #8;10`, payload([
+    { username: "Vịt 🦆", location: 14, length: 7 },
+    { ...mention, location: 2 },
+  ])), { taskIds: [8, 10] });
+  for (const mentions of [null, [null], [{ ...mention, length: 100 }], [{ ...mention, location: -1 }], [{ ...mention, username: "Other" }]]) {
+    assert.equal(parseReminderCommand(text, payload(mentions)), null);
+  }
+  assert.equal(parseReminderCommand(`Hãy nhờ ${text}`, payload([{ ...mention, location: 8 }])), null);
+  assert.equal(parseReminderCommand(text.replace("10, 15, 16", "10 làm báo cáo"), payload([mention])), null);
+});
+
 test("deadline status compares valid calendar dates in Vietnam and never throws for invalid input", () => {
   const cases = [
     ["01/11/2026", "2026-10-31T05:00:00Z", "Còn 1 ngày đến Deadline"],

@@ -976,7 +976,7 @@ async function requireReferencedSheetTaskUpdate(record, taskId) {
 }
 
 async function processTask(record, { skipSheet = false } = {}) {
-  const reminder = parseReminderCommand(record.parsed.text);
+  const reminder = parseReminderCommand(record.parsed.text, record.payload);
   if (reminder) {
     if (skipSheet) {
       updateProcessing(record, {
@@ -1385,7 +1385,7 @@ function hasInvalidOrigin(request) {
 function shouldProcessMessage(record) {
   if (record?.parsed?.kind !== "message") return false;
   if (record.parsed.eventType === "new_message_received_from_thread") {
-    return Boolean(record.parsed.quotedMessageId || parseReminderCommand(record.parsed.text) || detectTaskIntent(record.parsed.text));
+    return Boolean(record.parsed.quotedMessageId || parseReminderCommand(record.parsed.text, record.payload) || detectTaskIntent(record.parsed.text));
   }
   return true;
 }
