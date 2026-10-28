@@ -17,6 +17,11 @@ Use this for an explicitly requested deployment of this repository, or diagnosis
 
 ## Prepare the complete runtime configuration
 
+On a new device, or if `.env`/`.auth` is missing, first follow
+[new-device setup and credential recovery](references/new-device.md). `.env.example` is the
+minimal complete rules-based deployment profile, not the catalogue of every supported override.
+Restore/prepare all required files and collect unresolved inputs together before any upload.
+
 Use [the environment inventory](../../../docs/integrations-and-config.md) to distinguish required values, optional providers, and retired keys. Honor existing user authorization for configuration reads and transfer; never print values, dump `.env`, commit credentials, or copy all of `.auth/`.
 
 Inspect the current deployment and, when signed in, `/api/health` before choosing an extractor. Preserve the production provider unless the user requests a change. Local `auto` may select a configured Chatflow/Compass service, whereas a prior deployment may deliberately use `rules`. Do not enable writes just to make a preflight pass.

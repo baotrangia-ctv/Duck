@@ -87,6 +87,8 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
 - For Demo System ZIP deployment or deployed-integration diagnosis, read the project skill
   [.agents/skills/deploy-duck/SKILL.md](.agents/skills/deploy-duck/SKILL.md). Prepare the complete
   selected runtime configuration together; do not deploy integrations one credential at a time.
+  On a new device, follow that skill's new-device setup reference first; `.env.example` is the
+  minimal deployment profile, while optional overrides live in docs/integrations-and-config.md.
 - Keep rules/*.md, deterministic extraction code, EXTRACTION_PROMPT examples, fixtures, and
   tests aligned. Rule files are loaded when task-extractor.js is imported; restart the server.
 - Preserve the Google Sheet A–I contract, task button-value grammar, endpoint meanings, and

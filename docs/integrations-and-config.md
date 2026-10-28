@@ -14,7 +14,7 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | SeaTalk | SEATALK_APP_SECRET | empty | With app ID, unless access token supplied | Requests app access token |
 | SeaTalk | SEATALK_ACCESS_TOKEN | empty | Alternative credential | Pre-issued token; avoids app-token request |
 | SeaTalk | SEATALK_API_BASE_URL | https://openapi.seatalk.io | No | SeaTalkClient base URL |
-| Chatflow | CHATFLOW_API_URL | runtime empty; example is the project Chatflow URL | For Chatflow | First auto provider when paired with token |
+| Chatflow | CHATFLOW_API_URL | empty | For Chatflow | First auto provider when paired with token |
 | Chatflow | CHATFLOW_API_TOKEN | empty | For Chatflow | Bearer token for extraction request |
 | Extractor | TASK_EXTRACTOR | auto | No | auto, chatflow, compass, or rules |
 | Extractor | HOLIDAY_DATES | empty | No | Non-working dates for week-deadline parsing |
@@ -36,7 +36,14 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 
 ## Environment maintenance and deployment profiles
 
-The table above is the supported runtime inventory. A variable is not obsolete merely because
+`.env.example` is the minimal deployment profile: ten fields for rules extraction, SeaTalk,
+dashboard OAuth and Sheets. It uses the public OAuth callback; local dashboard development
+requires separately registering/setting the localhost callback. File locations, HOST/PORT,
+A:I range and session lifetime use runtime/packager defaults. Required `.auth` files are
+prepared separately; copying only `.env.example` is not sufficient for deployment.
+
+The table above is the complete supported runtime inventory, including advanced overrides
+that do not belong in the minimal example. A variable is not obsolete merely because
 it is empty or unused by the currently selected extractor. `CHATFLOW_*`, `COMPASS_*`, holiday
 configuration, auth lifetime/path overrides and SeaTalk's pre-issued-token alternative remain
 supported. App ID/Secret is preferred for token refresh; the deploy packager omits a pre-issued
@@ -45,7 +52,9 @@ token when that pair is available.
 `GOOGLE_OAUTH_TOKEN_PATH` is retired: Sheets now use a service-account key and dashboard login
 does not persist OAuth tokens. It is not read by the runtime and should be removed from local
 `.env`; do not rename it into a service-account path or delete `.oauth/` files as part of cleanup.
-The environment example contains no other retired runtime variables.
+For new-device credential sources and missing-file recovery, use the
+[setup reference](../.agents/skills/deploy-duck/references/new-device.md) and its offline helper.
+`.oauth/` is not a dependency and must not be recreated for a migration.
 
 For future ZIP deploys use the [project deployment skill](../.agents/skills/deploy-duck/SKILL.md).
 Its offline PowerShell packager validates all required integration inputs before creating a ZIP,

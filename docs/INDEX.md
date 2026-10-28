@@ -24,6 +24,7 @@
 | [gotchas.md](gotchas.md) | High-impact traps and known source/spec mismatches | Before implementation or deployment |
 | [git-workflow.md](git-workflow.md) | Binding branch, commit, and pre-commit rules | Before every commit |
 | [Deployment skill](../.agents/skills/deploy-duck/SKILL.md) | Demo System ZIP packaging, complete configuration preflight, integration diagnostics | Deploying or diagnosing the hosted bot |
+| [New-device setup](../.agents/skills/deploy-duck/references/new-device.md) | Minimal env, credential recovery, allowlist/key/session bootstrap | Moving to another machine or restoring missing configuration |
 | [codex-prompt-agent-docs.md](codex-prompt-agent-docs.md) | Authoring prompt for this documentation set | Revising the agent-doc requirements |
 | [../src/AGENTS.md](../src/AGENTS.md) and [../src/CLAUDE.md](../src/CLAUDE.md) | Source-module local rules and Claude import | Changing src modules |
 | [../rules/AGENTS.md](../rules/AGENTS.md) and [../rules/CLAUDE.md](../rules/CLAUDE.md) | Extraction policy editing rules and Claude import | Changing rules/*.md |

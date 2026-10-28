@@ -122,8 +122,13 @@ test("Chatflow packaging includes its selected credentials without shipping the 
   } finally { cleanup(context.root); }
 });
 
-test("environment example documents supported runtime variables and has no obsolete assignments", () => {
+test("minimal environment example uses only supported variables and includes the deployment essentials", () => {
   const example = readFileSync(".env.example", "utf8");
   const names = [...example.matchAll(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)=/gm)].map((match) => match[1]);
-  assert.deepEqual([...new Set(names)].sort(), [...new Set(runtimeKeys)].sort());
+  assert.ok(names.every((name) => runtimeKeys.includes(name)));
+  assert.deepEqual(names.sort(), ["SEATALK_APP_ID", "SEATALK_APP_SECRET", "SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "GOOGLE_SHEETS_SPREADSHEET_ID", "GOOGLE_SHEETS_SHEET_NAME", "GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI"].sort());
+  assert.match(example, /^TASK_EXTRACTOR=rules$/m);
+  const inventorySection = readFileSync("docs/integrations-and-config.md", "utf8").split("## Environment maintenance")[0];
+  const inventory = [...inventorySection.matchAll(/^\| [^|]+ \| ([A-Z_][A-Z0-9_]*) \|/gm)].map((match) => match[1]);
+  assert.deepEqual([...new Set(inventory)].sort(), [...new Set(runtimeKeys)].sort());
 });
