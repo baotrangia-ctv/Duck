@@ -12,6 +12,16 @@ function cleanup(root) {
   rmSync(target, { recursive: true, force: true });
 }
 
+test("device setup reports incomplete optional feedback configuration together", () => {
+  const root = mkdtempSync(join(tmpdir(), "duck-device-test-"));
+  try {
+    const result = prepareDevice({ configRoot: root, environment: { FEEDBACK_SEATALK_APP_ID: "offline" } });
+    assert.ok(result.missing.includes("FEEDBACK_SEATALK_APP_SECRET"));
+    assert.ok(result.missing.includes("FEEDBACK_SEATALK_SIGNING_SECRET"));
+    assert.ok(result.missing.includes("FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID"));
+  } finally { cleanup(root); }
+});
+
 test("new-device setup creates minimal local files, reports missing credentials together and never invents owners", () => {
   const root = mkdtempSync(join(tmpdir(), "duck-device-test-"));
   try {

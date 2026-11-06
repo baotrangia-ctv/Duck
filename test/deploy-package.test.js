@@ -142,9 +142,32 @@ test("minimal environment example uses only supported variables and includes the
   const example = readFileSync(".env.example", "utf8");
   const names = [...example.matchAll(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)=/gm)].map((match) => match[1]);
   assert.ok(names.every((name) => runtimeKeys.includes(name)));
-  assert.deepEqual(names.sort(), ["SEATALK_APP_ID", "SEATALK_APP_SECRET", "SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "GOOGLE_SHEETS_SPREADSHEET_ID", "GOOGLE_SHEETS_SHEET_NAME", "GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI"].sort());
+  assert.deepEqual(names.sort(), ["SEATALK_APP_ID", "SEATALK_APP_SECRET", "SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "GOOGLE_SHEETS_SPREADSHEET_ID", "GOOGLE_SHEETS_SHEET_NAME", "GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR"].sort());
   assert.match(example, /^TASK_EXTRACTOR=rules$/m);
   const inventorySection = readFileSync("docs/integrations-and-config.md", "utf8").split("## Environment maintenance")[0];
   const inventory = [...inventorySection.matchAll(/^\| [^|]+ \| ([A-Z_][A-Z0-9_]*) \|/gm)].map((match) => match[1]);
   assert.deepEqual([...new Set(inventory)].sort(), [...new Set(runtimeKeys)].sort());
+});
+
+test("feedback packaging validates the optional group and retains selected provider settings", { skip: !windows }, () => {
+  for (const complete of [false, true]) {
+    const context = fixture();
+    try {
+      const path = join(context.root, ".env");
+      writeFileSync(path, readFileSync(path, "utf8") + "FEEDBACK_SEATALK_APP_ID=feedback-fake\n" + (complete ? "FEEDBACK_SEATALK_APP_SECRET=feedback-secret\nFEEDBACK_SEATALK_SIGNING_SECRET=feedback-signing\nFEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID=feedback-sheet\nFEEDBACK_EXTRACTOR=chatflow\n" : ""));
+      const result = build(context);
+      if (!complete) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /Missing optional feedback group/);
+        assert.equal(existsSync(context.zip), false);
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        const archive = inspect(context.zip);
+        assert.match(archive.env, /FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID=feedback-sheet/);
+        assert.match(archive.env, /CHATFLOW_API_TOKEN=offline-chatflow-secret/);
+        assert.match(archive.env, /TASK_EXTRACTOR=rules/);
+      }
+      assert.doesNotMatch(result.stdout + result.stderr, /feedback-secret|feedback-signing/);
+    } finally { cleanup(context.root); }
+  }
 });

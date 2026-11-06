@@ -34,6 +34,14 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Auth | AUTH_SESSION_TTL_DAYS | 30 | No | Sliding session lifetime |
 | Auth | AUTH_DISABLED | false | No | Only exact `true` disables auth; loopback HOST required |
 
+| Feedback | FEEDBACK_SEATALK_APP_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_SEATALK_APP_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_SEATALK_SIGNING_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | false | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_EXTRACTOR | rules | Optional group | Separate feedback app/Sheet; shared service account |
+
 ## Environment maintenance and deployment profiles
 
 `.env.example` is the minimal deployment profile: ten fields for rules extraction, SeaTalk,
@@ -221,3 +229,5 @@ The `Google login:` log line has the error code and safe provider detail.
 `AUTH_DISABLED=true` provides a local owner identity (`local@dev`) only when HOST is
 `127.0.0.1`, `localhost`, or `::1`. If AUTH_SESSION_SECRET is unset, the server writes a random
 32-byte key to `.auth/session-secret` with mode 0600 so cookies remain valid after restarts.
+
+Feedback is disabled with incomplete app/Sheet configuration. When any FEEDBACK_* value is selected for packaging, supply all four app ID, app secret, signing secret and spreadsheet ID fields. Public runtime refuses an enabled feedback bot without its signing secret.

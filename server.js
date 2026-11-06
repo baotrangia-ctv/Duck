@@ -3,6 +3,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
+import { feedbackConfiguration } from "./src/feedback-config.js";
 import { createTaskExtractor, extractPayloadHints } from "./src/task-extractor.js";
 import { GoogleSheetsClient } from "./src/google-sheets.js";
 import { GoogleServiceAccountTokenProvider } from "./src/google-service-account.js";
@@ -116,6 +117,17 @@ const googleSheets = new GoogleSheetsClient({
   range: process.env.GOOGLE_SHEETS_RANGE || "A:I",
   tokenProvider: googleTokenProvider,
 });
+const feedbackConfig = feedbackConfiguration({
+  appId: process.env.FEEDBACK_SEATALK_APP_ID || "",
+  appSecret: process.env.FEEDBACK_SEATALK_APP_SECRET || "",
+  signingSecret: process.env.FEEDBACK_SEATALK_SIGNING_SECRET || "",
+  spreadsheetId: process.env.FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID || "",
+  sheetName: process.env.FEEDBACK_GOOGLE_SHEETS_SHEET_NAME || "Sheet1",
+  writeEnabled: process.env.FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED || "false",
+  provider: process.env.FEEDBACK_EXTRACTOR || "rules",
+}, { loopback: isLoopbackHost(host) });
+if (!feedbackConfig.enabled) console.info("Feedback Collection: disabled (configuration incomplete).");
+
 const tasksBot = {
   id: "tasks", seatalk, signingSecret, sheets: googleSheets, extractor: taskExtractor,
   writeEnabled: googleSheetsWriteEnabled,

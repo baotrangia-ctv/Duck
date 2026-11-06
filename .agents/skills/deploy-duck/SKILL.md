@@ -73,3 +73,7 @@ Read-only preflight, when authorized: obtain a SeaTalk app token, read Sheets me
 | Server accepts but page is empty | Check session/login and SSE; reload and compare the HTTP snapshot before changing parsing. In-memory inbox/thread state resets on redeploy |
 
 Do not broaden Service Scope to the whole company, change signing secrets, disable auth, or replay notifications as a generic repair.
+
+## Optional Feedback Collection
+
+Keep the FEEDBACK_* group empty until the separate app and Sheet exist. Selecting any feedback setting requires FEEDBACK_SEATALK_APP_ID, FEEDBACK_SEATALK_APP_SECRET, FEEDBACK_SEATALK_SIGNING_SECRET and FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID together. The packager includes the optional tab, write flag and extractor, preserving shared provider credentials needed by either bot. Share the feedback Sheet with the same service account as Editor; use `/feedback/callback` and validate `/api/feedback/google/status` after deployment.

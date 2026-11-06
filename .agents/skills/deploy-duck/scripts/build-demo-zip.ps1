@@ -14,6 +14,7 @@ $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'
 if (-not $ConfigRoot) { $ConfigRoot = $repoRoot }
 $ConfigRoot = [System.IO.Path]::GetFullPath($ConfigRoot)
 $keys = @(
+  'FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR',
   'PORT', 'HOST', 'SEATALK_SIGNING_SECRET', 'SEATALK_APP_ID', 'SEATALK_APP_SECRET',
   'SEATALK_ACCESS_TOKEN', 'SEATALK_API_BASE_URL', 'TASK_EXTRACTOR', 'HOLIDAY_DATES',
   'CHATFLOW_API_URL', 'CHATFLOW_API_TOKEN', 'COMPASS_BASE_URL', 'COMPASS_API_KEY', 'COMPASS_MODEL',
@@ -51,17 +52,29 @@ if ($values['SEATALK_APP_ID'] -and $values['SEATALK_APP_SECRET']) {
   $seaTalkMode = 'preissued_token'
 } else { throw 'SeaTalk requires App ID/Secret or a pre-issued access token.' }
 
+$feedbackKeys = @('FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR')
+$feedbackSelected = @($feedbackKeys | Where-Object { $values[$_] }).Count -gt 0
+if ($feedbackSelected) {
+  foreach ($key in @('FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID')) {
+    if ([string]::IsNullOrWhiteSpace($values[$key])) { throw ('Missing optional feedback group configuration: ' + $key) }
+  }
+  if (-not $values['FEEDBACK_EXTRACTOR']) { $values['FEEDBACK_EXTRACTOR'] = 'rules' }
+  if ($values['FEEDBACK_EXTRACTOR'] -notin @('rules', 'chatflow', 'compass', 'auto')) { throw 'Unsupported FEEDBACK_EXTRACTOR.' }
+}
+$feedbackProvider = $values['FEEDBACK_EXTRACTOR']
 $chatflowReady = $values['CHATFLOW_API_URL'] -and $values['CHATFLOW_API_TOKEN']
 $compassReady = [bool]$values['COMPASS_API_KEY']
 if ($Extractor -eq 'chatflow' -and -not $chatflowReady) { throw 'Selected Chatflow extractor is missing configuration.' }
 if ($Extractor -eq 'compass' -and -not $compassReady) { throw 'Selected Compass extractor is missing configuration.' }
+if ($feedbackProvider -eq 'chatflow' -and -not $chatflowReady) { throw 'Feedback Chatflow extractor is missing configuration.' }
+if ($feedbackProvider -eq 'compass' -and -not $compassReady) { throw 'Feedback Compass extractor is missing configuration.' }
 $resolvedExtractor = $Extractor
 if ($Extractor -eq 'auto') {
   $resolvedExtractor = 'rules'
   if ($chatflowReady) { $resolvedExtractor = 'chatflow' } elseif ($compassReady) { $resolvedExtractor = 'compass' }
 }
-if ($Extractor -notin @('chatflow', 'auto')) { $values.Remove('CHATFLOW_API_URL'); $values.Remove('CHATFLOW_API_TOKEN') }
-if ($Extractor -notin @('compass', 'auto')) { $values.Remove('COMPASS_BASE_URL'); $values.Remove('COMPASS_API_KEY'); $values.Remove('COMPASS_MODEL') }
+if ($Extractor -notin @('chatflow', 'auto') -and $feedbackProvider -notin @('chatflow', 'auto')) { $values.Remove('CHATFLOW_API_URL'); $values.Remove('CHATFLOW_API_TOKEN') }
+if ($Extractor -notin @('compass', 'auto') -and $feedbackProvider -notin @('compass', 'auto')) { $values.Remove('COMPASS_BASE_URL'); $values.Remove('COMPASS_API_KEY'); $values.Remove('COMPASS_MODEL') }
 
 try { $origin = [uri]$PublicOrigin } catch { throw 'PublicOrigin must be an HTTPS origin.' }
 if (-not $origin.IsAbsoluteUri -or $origin.Scheme -ne 'https' -or $origin.Host -in @('localhost', '127.0.0.1', '[::1]') -or $origin.AbsolutePath -ne '/' -or $origin.Query -or $origin.Fragment -or $origin.UserInfo) {

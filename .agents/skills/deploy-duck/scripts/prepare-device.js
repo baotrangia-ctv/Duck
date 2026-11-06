@@ -59,6 +59,14 @@ function prepareDevice({ configRoot = repoRoot, owners = [], serviceAccountFile 
     if (!value(name).trim()) result.missing.push(name);
   }
   if (!(value("SEATALK_APP_ID") && value("SEATALK_APP_SECRET")) && !value("SEATALK_ACCESS_TOKEN")) result.missing.push("SEATALK_APP_ID + SEATALK_APP_SECRET (or SEATALK_ACCESS_TOKEN)");
+  const feedbackKeys = ["FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR"];
+  if (feedbackKeys.some((name) => value(name).trim())) {
+    for (const name of feedbackKeys.slice(0, 4)) if (!value(name).trim()) result.missing.push(name);
+    const feedbackProvider = value("FEEDBACK_EXTRACTOR");
+    for (const name of feedbackProvider === "chatflow" ? ["CHATFLOW_API_URL", "CHATFLOW_API_TOKEN"] : feedbackProvider === "compass" ? ["COMPASS_API_KEY"] : []) {
+      if (!value(name).trim()) result.missing.push(name);
+    }
+  }
   const provider = value("TASK_EXTRACTOR").toLowerCase() || "auto";
   const providerKeys = provider === "chatflow" ? ["CHATFLOW_API_URL", "CHATFLOW_API_TOKEN"] : provider === "compass" ? ["COMPASS_API_KEY"] : [];
   for (const name of providerKeys) if (!value(name).trim()) result.missing.push(name);
