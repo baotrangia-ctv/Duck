@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+function setup({ role = "owner", hash = "#tasks", remembered = "tasks" } = {}) {
+  const nodes = new Map(), calls = [], events = {}, storage = new Map([["inbox-tab", remembered]]);
+  function node(selector = "") {
+    if (nodes.has(selector)) return nodes.get(selector);
+    const value = {
+      textContent: "", innerHTML: "", hidden: false, dataset: {}, style: {}, children: [], handlers: {},
+      addEventListener: (event, handler) => { value.handlers[event] = handler; },
+      setAttribute: (key, text) => { value[key] = text; },
+      append: (child) => { value.children.push(child); child.parent = value; },
+      remove: () => { value.parent.children = value.parent.children.filter((item) => item !== value); },
+      querySelectorAll: () => value.children,
+      focus: () => { value.focused = true; },
+    };
+    if (selector) nodes.set(selector, value);
+    return value;
+  }
+  const tabs = ["tasks", "feedback"].map((bot) => { const tab = node(`#${bot}Tab`); tab.dataset.bot = bot; return tab; });
+  const globals = {
+    document: { querySelector: node, querySelectorAll: () => tabs, createElement: () => node() },
+    window: { location: { origin: "http://localhost", hash, assign() {} }, addEventListener: (name, handler) => { events[name] = handler; } },
+    localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    navigator: { clipboard: { writeText: async () => {} } }, confirm: () => true, setTimeout: () => {},
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, status: 200, json: async () => url === "/api/me" ? { role, email: "u@example.com" }
+        : url === "/api/messages" ? { messages: [] }
+          : url === "/api/google/status" ? { configured: true, authorized: true, sheetAccess: true, writeEnabled: true }
+            : { configured: false, botEnabled: false, writeEnabled: false } };
+    },
+    EventSource: class { constructor() { globals.stream = this; } },
+  };
+  const api = runInNewContext(source + "\n({ state, selectTab, applySnapshot, render, renderGoogleStatus })", globals);
+  return { api, globals, node, calls, events, storage };
+}
+
+const record = (bot, description) => ({ id: "same", bot, receivedAt: "2026-11-06T05:00:00Z", parsed: { kind: "message", title: description }, processing: { extraction: { status: bot === "tasks" ? "complete" : "extracted", description, taskContent: description, type: "BUG", name: "u@example.com", category: "UI/UX", createdAt: "11/06/2026" }, sheet: { status: "awaiting_confirmation" }, confirmation: { status: "sent" } } });
+
+test("dashboard tabs filter metrics, feed and table and escape feedback text", async () => {
+  const s = setup(); await new Promise((resolve) => setImmediate(resolve));
+  s.api.applySnapshot([record("tasks", "Task only"), record("feedback", "<img onerror=evil>Feedback only")]);
+  assert.equal(s.node("#messageCount").textContent, 1);
+  assert.equal(s.node("#feedbackTable").hidden, true);
+  assert.match(s.node("#tasksTableBody").innerHTML, /Task only/);
+  s.api.selectTab("feedback");
+  assert.equal(s.node("#tasksTable").hidden, true);
+  assert.equal(s.node("#feedbackTable").hidden, false);
+  assert.equal(s.node("#webhookUrl").textContent, "http://localhost/feedback/callback");
+  assert.match(s.node("#feedbackTableBody").innerHTML, /&lt;img onerror=evil&gt;/);
+  assert.match(s.node("#feedbackTableBody").innerHTML, /N\/A/);
+  assert.match(s.node("#googleStatusTitle").textContent, /Chưa cấu hình/);
+  assert.doesNotMatch(s.node("#feed").children[0].innerHTML, /Task only/);
+  assert.equal(s.storage.get("inbox-tab"), "feedback");
+  await s.node("#testButton").handlers.click();
+  assert.equal(s.calls.at(-1).url, "/api/feedback/test-message");
+  s.api.selectTab("tasks");
+  assert.match(s.node("#googleStatusTitle").textContent, /Đã truy cập/);
+});
+
+test("hash routing and remembered tabs work for viewers; keyboard navigation and SSE are bot-specific", async () => {
+  const s = setup({ role: "viewer", hash: "", remembered: "feedback" });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(s.api.state.tab, "feedback");
+  assert.equal(s.node("#testButton").hidden, true);
+  assert.equal(s.node("#clearButton").hidden, true);
+  s.globals.window.location.hash = "#tasks"; s.events.hashchange();
+  assert.equal(s.api.state.tab, "tasks");
+  s.node("#tasksTab").handlers.keydown({ key: "ArrowRight", preventDefault() {} });
+  assert.equal(s.node("#feedbackTab").focused, true);
+  assert.equal(s.node("#feedbackTab")["aria-selected"], "true");
+  s.api.applySnapshot([record("tasks", "Task"), record("feedback", "Feedback")]);
+  s.globals.stream.onmessage({ data: JSON.stringify({ type: "processing", id: "same", bot: "feedback", processing: { extraction: { status: "extracted", description: "Changed" } } }) });
+  assert.equal(s.api.state.messages[0].processing.extraction.taskContent, "Task");
+  assert.equal(s.api.state.messages[1].processing.extraction.description, "Changed");
+  s.globals.stream.onmessage({ data: '{"type":"clear"}' });
+  assert.equal(s.api.state.messages.length, 0);
+  assert.equal(s.node("#messageCount").textContent, 0);
+});

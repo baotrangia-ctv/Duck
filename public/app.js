@@ -1,7 +1,49 @@
-const state = { messages: [], google: null, user: null };
+const state = { messages: [], google: { tasks: null, feedback: null }, user: null, tab: "tasks" };
 const $ = (selector) => document.querySelector(selector);
 
-$("#webhookUrl").textContent = `${window.location.origin}/callback`;
+function tabFromLocation() {
+  const hash = window.location.hash.slice(1);
+  if (["tasks", "feedback"].includes(hash)) return hash;
+  try { return localStorage.getItem("inbox-tab") === "feedback" ? "feedback" : "tasks"; } catch { return "tasks"; }
+}
+
+function visibleMessages() {
+  return state.messages.filter((message) => (message.bot || "tasks") === state.tab);
+}
+
+function selectTab(tab) {
+  state.tab = tab === "feedback" ? "feedback" : "tasks";
+  try { localStorage.setItem("inbox-tab", state.tab); } catch { /* Storage may be disabled. */ }
+  for (const button of document.querySelectorAll("[data-bot]")) {
+    const selected = button.dataset.bot === state.tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  const feedback = state.tab === "feedback";
+  const path = feedback ? "/feedback/callback" : "/callback";
+  $("#botPanel").setAttribute("aria-labelledby", feedback ? "feedbackTab" : "tasksTab");
+  $("#botHeading").textContent = feedback ? "Thu thập góp ý" : "Giao việc";
+  $("#callbackPath").textContent = path;
+  $("#webhookUrl").textContent = `${window.location.origin}${path}`;
+  $("#recordCountLabel").textContent = feedback ? "góp ý đang hiển thị" : "task đang hiển thị";
+  $("#setupTitle").textContent = feedback ? "Kết nối bot góp ý" : "Kết nối bot giao việc";
+  $("#setupText").textContent = feedback ? "Dùng app SeaTalk riêng cho góp ý. Bot nhận tin nhắn riêng và lượt nhắc tên trong nhóm; không xử lý trả lời trong luồng." : "Dùng app SeaTalk của bot giao việc.";
+  render();
+  renderGoogleStatus();
+}
+
+for (const button of document.querySelectorAll("[data-bot]")) {
+  button.addEventListener("click", () => { window.location.hash = button.dataset.bot; selectTab(button.dataset.bot); });
+  button.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const tab = event.key === "Home" ? "tasks" : event.key === "End" ? "feedback" : state.tab === "tasks" ? "feedback" : "tasks";
+    window.location.hash = tab;
+    selectTab(tab);
+    $(`#${tab}Tab`).focus();
+  });
+}
+window.addEventListener("hashchange", () => selectTab(tabFromLocation()));
 
 async function apiFetch(input, options) {
   const response = await fetch(input, options);
@@ -45,21 +87,25 @@ function initials(value) {
   return String(value || "ST").split(/[.\s@_-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "ST";
 }
 
-function processingMarkup(result) {
+function processingMarkup(result, bot = "tasks", compact = false) {
   if (!result) return "";
   const extraction = result.extraction || {};
   const sheet = result.sheet || {};
   const confirmation = result.confirmation || {};
-  const extractionLabels = { queued: "Đang xếp hàng", extracting: "Đang trích xuất", rules: "Rule fallback", complete: "Đã trích xuất", failed: "Lỗi" };
+  const extractionLabels = { processing: "Đang trích xuất", extracted: "Đã trích xuất", empty: "Thiếu nội dung", queued: "Đang xếp hàng", extracting: "Đang trích xuất", rules: "Rule fallback", complete: "Đã trích xuất", failed: "Lỗi" };
   const sheetLabels = { queued: "Chờ ghi", awaiting_confirmation: "Chờ Confirm", writing: "Đang ghi", written: "Đã ghi vào Sheet", skipped: "Bỏ qua khi test", paused: "Tạm thời bỏ qua", missing_required_fields: "Thiếu field bắt buộc", not_configured: "Chưa cấu hình", auth_required: "Cần cấp quyền Sheet", failed: "Ghi lỗi", not_attempted: "Chưa ghi" };
-  const confirmationLabels = { queued: "Đang chuẩn bị", sending: "Đang gửi card", sent: "Đã gửi card Confirm", sent_text_fallback: "Đã gửi text trong thread", confirmed: "Đã Confirm", needs_revision: "Cần bổ sung field", blocked: "Chưa thể ghi", not_configured: "Chưa cấu hình outbound", failed: "Gửi card lỗi", not_attempted: "Không gửi khi test" };
+  const confirmationLabels = { skipped: "Không gửi khi thử", queued: "Đang chuẩn bị", sending: "Đang gửi card", sent: "Đã gửi card Confirm", sent_text_fallback: "Đã gửi text trong thread", confirmed: "Đã Confirm", needs_revision: "Cần bổ sung field", blocked: "Chưa thể ghi", not_configured: "Chưa cấu hình outbound", failed: "Gửi card lỗi", not_attempted: "Không gửi khi test" };
   const extractionStatus = extraction.status || "queued";
   const sheetStatus = sheet.status || "queued";
   const value = (field) => field ? escapeHtml(field) : "—";
   const error = extraction.error || sheet.error || confirmation.error;
+  if (compact) return `<div class="processing-summary">${escapeHtml(sheetLabels[sheetStatus] || sheetStatus)}<br>${escapeHtml(confirmationLabels[confirmation.status] || confirmation.status || "—")}${error ? `<p class="task-error">${escapeHtml(error)}</p>` : ""}</div>`;
+  const feedbackFields = bot === "feedback" ? `<div class="task-fields">
+    ${[["NO", extraction.no], ["NAME", extraction.name], ["CATEGORY", extraction.category], ["CREATED AT", extraction.createdAt], ["DESCRIPTION", extraction.description], ["REFERENCE", extraction.references?.join("\n") || "N/A"], ["TYPE", extraction.type], ["PRIORITY", "P2"], ["STATUS", "OPEN"]].map(([label, field]) => `<div><span>${label}</span><strong>${value(field)}</strong></div>`).join("")}
+  </div>` : "";
   return `<div class="task-result ${escapeHtml(extractionStatus)}">
-    <div class="task-result-head"><span class="task-label">TASK EXTRACTION · ${escapeHtml(extraction.provider || "AI")}</span><span>${escapeHtml(extractionLabels[extractionStatus] || extractionStatus)}</span></div>
-    <div class="task-fields">
+    <div class="task-result-head"><span class="task-label">${bot === "feedback" ? "TRÍCH XUẤT GÓP Ý" : "TASK EXTRACTION"} · ${escapeHtml(extraction.provider || "AI")}</span><span>${escapeHtml(extractionLabels[extractionStatus] || extractionStatus)}</span></div>
+    ${feedbackFields || `<div class="task-fields">
       <div><span>ID</span><strong>${value(extraction.taskId)}</strong></div>
       <div><span>STATUS</span><strong>${value(extraction.taskStatus || "TODO")}</strong></div>
       <div><span>PIC</span><strong>${value(extraction.pic)}</strong></div>
@@ -67,8 +113,8 @@ function processingMarkup(result) {
       <div><span>DEADLINE</span><strong>${value(extraction.deadline)}</strong></div>
       <div><span>PRIORITY</span><strong class="priority-value">${value(extraction.priority)}</strong></div>
       <div class="task-content-field"><span>NỘI DUNG CÔNG VIỆC</span><strong>${value(extraction.taskContent)}</strong></div>
-    </div>
-    <div class="sheet-status">CreatedAt: <b>${value(extraction.createdAt)}</b> · UpdatedAt: <b>${value(extraction.updatedAt)}</b></div>
+    </div>`}
+    ${bot === "feedback" ? "" : `<div class="sheet-status">CreatedAt: <b>${value(extraction.createdAt)}</b> · UpdatedAt: <b>${value(extraction.updatedAt)}</b></div>`}
     <div class="sheet-status">Google Sheet: <b>${escapeHtml(sheetLabels[sheetStatus] || sheetStatus)}</b>${sheet.rowNumber ? ` · dòng ${escapeHtml(sheet.rowNumber)}` : ""}</div>
     ${result.confirmation ? `<div class="sheet-status">SeaTalk: <b>${escapeHtml(confirmationLabels[result.confirmation.status] || result.confirmation.status || "—")}</b></div>` : ""}
     ${error ? `<p class="task-error">${escapeHtml(error)}</p>` : ""}
@@ -79,11 +125,20 @@ function renderExtractedTasks() {
   const table = $("#tasksTable");
   const body = $("#tasksTableBody");
   const empty = $("#tasksEmpty");
-  const extracted = state.messages.filter((item) => item.parsed?.kind === "message" && item.processing?.extraction?.status === "complete");
+  const extracted = visibleMessages().filter((item) => item.parsed?.kind === "message" && item.processing?.extraction?.status === "complete");
 
-  $("#extractedTaskCount").textContent = extracted.length;
+  const feedback = state.tab === "feedback";
+  const feedbackRecords = visibleMessages().filter((item) => item.parsed?.kind === "message" && item.processing?.extraction?.status === "extracted");
+  const records = feedback ? feedbackRecords : extracted;
+  $("#feedbackTable").hidden = !feedback || !records.length;
+  table.hidden = feedback;
+  $("#extractedTaskCount").textContent = records.length;
+  $("#feedbackTableBody").innerHTML = feedbackRecords.map((item) => {
+    const e = item.processing.extraction;
+    return `<tr>${[e.no, e.name, e.category, e.createdAt, e.description, e.references?.join("\n") || "N/A", e.type, "P2", "OPEN"].map((field) => `<td>${escapeHtml(field || "—")}</td>`).join("")}<td>${processingMarkup(item.processing, "feedback", true)}</td></tr>`;
+  }).join("");
   table.style.display = extracted.length ? "table" : "none";
-  empty.style.display = extracted.length ? "none" : "grid";
+  empty.style.display = records.length ? "none" : "grid";
   body.innerHTML = extracted.map((item) => {
     const extraction = item.processing.extraction;
     const source = extraction.source || extraction.provider || "rules";
@@ -103,15 +158,16 @@ function renderExtractedTasks() {
 
 function render() {
   const feed = $("#feed");
-  $("#messageCount").textContent = state.messages.length;
-  const latest = state.messages[0];
+  const messages = visibleMessages();
+  $("#messageCount").textContent = messages.length;
+  const latest = messages[0];
   $("#lastEvent").textContent = latest?.parsed?.eventType || "Chưa có";
   $("#lastEventTime").textContent = latest ? `Nhận lúc ${formatDate(latest.receivedAt)}` : "Đang chờ callback";
-  $("#emptyState").style.display = state.messages.length ? "none" : "grid";
+  $("#emptyState").style.display = messages.length ? "none" : "grid";
   renderExtractedTasks();
 
   for (const item of [...feed.querySelectorAll(".message-item")]) item.remove();
-  for (const item of state.messages) {
+  for (const item of messages) {
     const isSystem = item.parsed?.kind !== "message";
     const article = document.createElement("article");
     article.className = `message-item${isSystem ? " system" : ""}`;
@@ -125,7 +181,7 @@ function render() {
         <p class="message-text">${escapeHtml(item.parsed?.title || "Sự kiện không có nội dung")}</p>
       </div>
       <time class="message-time" datetime="${escapeHtml(item.receivedAt)}">${escapeHtml(formatTime(item.receivedAt))}</time>
-      ${processingMarkup(item.processing)}
+      ${processingMarkup(item.processing, state.tab)}
       <details class="raw-details">
         <summary>Xem payload gốc</summary>
         <pre>${escapeHtml(JSON.stringify(item.payload, null, 2))}</pre>
@@ -147,16 +203,17 @@ function applySnapshot(messages) {
 }
 
 function renderGoogleStatus() {
-  const status = state.google || {};
+  const status = state.google[state.tab] || {};
+  $("#writeStatus").textContent = status.writeEnabled ? "Ghi Sheet đang bật; chỉ ghi sau khi xác nhận." : "Ghi Sheet đang tạm dừng.";
   const title = $("#googleStatusTitle");
   const text = $("#googleStatusText");
   const icon = $("#googleStatusIcon");
   const pill = $("#sheetsModePill");
   if (!title || !text) return;
 
-  if (!status.configured) {
+  if (!status.configured || (state.tab === "feedback" && status.botEnabled === false)) {
     title.textContent = "Chưa cấu hình";
-    text.textContent = "Chưa cấu hình service account.";
+    text.textContent = state.tab === "feedback" ? "Chưa cấu hình bot góp ý hoặc Sheet riêng. Hoàn tất cấu hình trước khi sử dụng." : "Chưa cấu hình service account.";
     icon.textContent = "!";
     if (pill) pill.textContent = "GOOGLE SHEETS · CHƯA CẤU HÌNH";
     return;
@@ -177,14 +234,14 @@ function renderGoogleStatus() {
 }
 
 async function loadGoogleStatus() {
-  try {
-    const response = await apiFetch("/api/google/status");
-    if (!response.ok) throw new Error("Unable to load Google Sheets status");
-    state.google = await response.json();
-    renderGoogleStatus();
-  } catch {
-    state.google = null;
-  }
+  await Promise.all(["tasks", "feedback"].map(async (bot) => {
+    try {
+      const response = await apiFetch(bot === "feedback" ? "/api/feedback/google/status" : "/api/google/status");
+      if (!response.ok) throw new Error("Không tải được trạng thái Google Sheet");
+      state.google[bot] = await response.json();
+    } catch { state.google[bot] = null; }
+  }));
+  renderGoogleStatus();
 }
 
 async function loadMessages() {
@@ -205,7 +262,7 @@ function connectStream() {
       render();
     }
     if (payload.type === "processing") {
-      const item = state.messages.find((message) => message.id === payload.id);
+      const item = state.messages.find((message) => message.id === payload.id && (message.bot || "tasks") === (payload.bot || "tasks"));
       if (item) { item.processing = payload.processing; render(); }
     }
     if (payload.type === "clear") applySnapshot([]);
@@ -233,7 +290,7 @@ $("#testButton").addEventListener("click", async () => {
   const button = $("#testButton");
   button.disabled = true;
   button.innerHTML = "Đang gửi…";
-  try { await apiFetch("/api/test-message", { method: "POST" }); } finally {
+  try { await apiFetch(state.tab === "feedback" ? "/api/feedback/test-message" : "/api/test-message", { method: "POST" }); } finally {
     button.disabled = false;
     button.innerHTML = "<span>＋</span> Gửi tin nhắn thử";
   }
@@ -270,4 +327,5 @@ async function initializeDashboard() {
   connectStream();
 }
 
+selectTab(tabFromLocation());
 initializeDashboard().catch(() => setConnection("offline", "Không kết nối được"));

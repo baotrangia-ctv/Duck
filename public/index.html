@@ -31,12 +31,16 @@
         </div>
       </header>
 
-      <main class="main-grid">
+      <nav class="bot-tabs" role="tablist" aria-label="Chọn bot">
+        <button id="tasksTab" role="tab" aria-controls="botPanel" aria-selected="true" data-bot="tasks" type="button">Tasks Assignment</button>
+        <button id="feedbackTab" role="tab" aria-controls="botPanel" aria-selected="false" data-bot="feedback" tabindex="-1" type="button">Feedback Collection</button>
+      </nav>
+      <main class="main-grid" id="botPanel" role="tabpanel" aria-labelledby="tasksTab">
         <section class="workspace" aria-label="Bảng tin nhắn SeaTalk">
           <div class="intro-row">
             <div>
               <p class="section-kicker">REALTIME EVENT STREAM</p>
-              <h2>Tin nhắn nhận từ bot</h2>
+              <h2 id="botHeading">Giao việc</h2>
               <p class="intro-copy">Mọi callback từ SeaTalk sẽ xuất hiện ở đây ngay khi server nhận được.</p>
             </div>
             <button class="ghost-button" id="clearButton" type="button" hidden>Xóa lịch sử</button>
@@ -61,7 +65,7 @@
             <article class="metric-card accent-card">
               <span class="metric-label">Đã extract</span>
               <strong id="extractedTaskCount">0</strong>
-              <span class="metric-note">task đang hiển thị</span>
+              <span class="metric-note" id="recordCountLabel">task đang hiển thị</span>
             </article>
           </div>
 
@@ -89,6 +93,10 @@
                   </tr>
                 </thead>
                 <tbody id="tasksTableBody"></tbody>
+              </table>
+              <table class="tasks-table feedback-table" id="feedbackTable" hidden>
+                <thead><tr><th>NO</th><th>NAME</th><th>CATEGORY</th><th>CREATED AT</th><th>DESCRIPTION</th><th>REFERENCE</th><th>TYPE</th><th>PRIORITY</th><th>STATUS</th><th>XỬ LÝ</th></tr></thead>
+                <tbody id="feedbackTableBody"></tbody>
               </table>
               <div class="tasks-empty" id="tasksEmpty">
                 <span class="tasks-empty-icon">◇</span>
@@ -142,12 +150,14 @@
               <span class="shield-icon" id="googleStatusIcon" aria-hidden="true">↗</span>
             </div>
             <p class="side-note google-account" id="googleStatusText">Đang kiểm tra service account.</p>
+            <p class="side-note" id="writeStatus">Đang kiểm tra chế độ ghi.</p>
             <p class="side-note">Service account cần có quyền <strong>Editor</strong> trên Google Sheet.</p>
           </div>
 
           <div class="side-card setup-card">
             <p class="section-kicker">QUICK SETUP</p>
-            <h3>Kết nối với SeaTalk</h3>
+            <h3 id="setupTitle">Kết nối bot giao việc</h3>
+            <p class="side-note" id="setupText">Dùng app SeaTalk của bot giao việc.</p>
             <ol class="setup-list">
               <li><span>01</span><div>Mở <strong>Event Callback</strong> trong app Bot.</div></li>
               <li><span>02</span><div>Dán URL callback ở trên và lưu để SeaTalk xác minh.</div></li>
