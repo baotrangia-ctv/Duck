@@ -86,7 +86,7 @@ acknowledgement handler re-reads the row and changes TODO to IN PROGRESS with a 
 
 | State | Key / content | Creation and cleanup | Restart consequence |
 |---|---|---|---|
-| messages | Array keyed for duplicate search by (bot, record.id); id is event_id, parsed messageId, or a local synthetic ID. Records hold parsed data, raw payload, and processing state. | addMessage prepends newest first; capped at 100. DELETE /api/messages empties only this array. | Dashboard history and dedupe records are lost. |
+| messages | Array keyed for duplicate search by (bot, record.id); id is event_id, parsed messageId, or a local synthetic ID. Records hold parsed data, raw payload, and processing state. | addMessage prepends newest first; capped at 100 per bot in server and live dashboard. DELETE /api/messages empties only this array. | Dashboard history and dedupe records are lost. |
 | feedbackDrafts | draftId → original sender identity, fields, source record, card ID, queue and state | Created for each nonempty feedback message; no TTL; history clear does not remove drafts | Unconfirmed cards cannot be resumed; written state and click idempotence are process-local |
 | clients | Set of open SSE response objects | Added by handleStream; removed on response close or auth recheck | Browser reconnects and receives a fresh snapshot. |
 | googleLogin.states | Random state → expiration timestamp | Created by `GET /auth/login`; expires after 10 minutes and is consumed once by the callback | Pending login handshakes fail. |

@@ -258,7 +258,13 @@ function connectStream() {
     const payload = JSON.parse(event.data);
     if (payload.type === "snapshot") applySnapshot(payload.messages);
     if (payload.type === "message") {
-      state.messages = [payload.message, ...state.messages].slice(0, 100);
+      const counts = new Map();
+      state.messages = [payload.message, ...state.messages].filter((message) => {
+        const bot = message.bot || "tasks";
+        const count = (counts.get(bot) || 0) + 1;
+        counts.set(bot, count);
+        return count <= 100;
+      });
       render();
     }
     if (payload.type === "processing") {

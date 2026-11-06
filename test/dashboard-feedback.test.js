@@ -81,3 +81,18 @@ test("hash routing and remembered tabs work for viewers; keyboard navigation and
   assert.equal(s.api.state.messages.length, 0);
   assert.equal(s.node("#messageCount").textContent, 0);
 });
+
+
+test("live messages retain 100 records per bot and processing still reaches the quiet tab", async () => {
+  for (const [quiet, busy] of [["feedback", "tasks"], ["tasks", "feedback"]]) {
+    const s = setup(); await new Promise((resolve) => setImmediate(resolve));
+    s.api.applySnapshot([record(quiet, "Keep this")]);
+    for (let i = 0; i < 105; i++) {
+      s.globals.stream.onmessage({ data: JSON.stringify({ type: "message", message: { ...record(busy, `Message ${i}`), id: `busy-${i}` } }) });
+    }
+    assert.equal(s.api.state.messages.length, 101);
+    assert.equal(s.api.state.messages[0].id, "busy-104");
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "processing", id: "same", bot: quiet, processing: { sheet: { status: "written" } } }) });
+    assert.equal(s.api.state.messages.at(-1).processing.sheet.status, "written");
+  }
+});
