@@ -34,7 +34,7 @@ test("deadline status compares valid calendar dates in Vietnam and never throws 
     ["11/01/2026", "2026-10-31T05:00:00Z", "Còn 1 ngày đến Deadline"],
     ["01/01/2027", "2026-12-31T05:00:00Z", "Còn 1 ngày đến Deadline"],
     ["2026-10-27", "2026-10-26T17:01:00Z", "Đã đến Deadline"],
-    ["27/10", "2026-10-26T16:59:00Z", "Còn 1 ngày đến Deadline"],
+    ["10/27", "2026-10-26T16:59:00Z", "Còn 1 ngày đến Deadline"],
     ["10/26/2026", "2026-10-26T17:01:00Z", "Quá 1 ngày so với Deadline"],
     ["02/29/2028", "2028-02-28T05:00:00Z", "Còn 1 ngày đến Deadline"],
   ];
@@ -101,8 +101,19 @@ test("integration gates prevent all reads and DMs", async () => {
   }
 });
 
-test("Sheet full dates are month-first and short legacy dates remain day-first", () => {
+test("Sheet full dates are month-first and short dates are month-first", () => {
   assert.equal(computeDeadlineStatus("05/06/2026", "2026-05-06T05:00:00Z"), "Đã đến Deadline");
-  assert.equal(computeDeadlineStatus("6/5", "2026-05-06T05:00:00Z"), "Đã đến Deadline");
+  assert.equal(computeDeadlineStatus("5/6", "2026-05-06T05:00:00Z"), "Đã đến Deadline");
   assert.equal(computeDeadlineStatus("02/30/2026"), "Chưa xác định Deadline");
+});
+
+
+test("short Sheet dates match full dates and reject invalid calendar dates", () => {
+  const now = "2026-10-12T05:00:00Z";
+  assert.equal(computeDeadlineStatus("10/12", now), "Đã đến Deadline");
+  assert.equal(computeDeadlineStatus("10/12/2026", now), "Đã đến Deadline");
+  for (const value of ["13/01", "01/32", "02/29", "02/30", "00/01", "01/00"]) {
+    assert.equal(computeDeadlineStatus(value, now), "Chưa xác định Deadline");
+  }
+  assert.equal(computeDeadlineStatus("02/29", "2028-02-28T05:00:00Z"), "Còn 1 ngày đến Deadline");
 });

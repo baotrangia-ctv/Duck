@@ -268,3 +268,5 @@ Task deadlines are stored and displayed as MM/DD/YYYY; Vietnamese chat input rem
 `feedback-routing.js` parses only these values; the task callback grammar is unchanged.
 Dashboard tabs use #tasks / #feedback, remember the selected tab locally, and filter metrics,
 feed, table, callback URL and Sheets status by bot. Clearing history clears both tabs.
+
+Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.

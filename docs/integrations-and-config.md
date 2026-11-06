@@ -180,7 +180,7 @@ clicks and rows already in IN PROGRESS, DONE, or NOT DO do not change the Sheet 
 
 The reminder DONE button changes the current row status to DONE and refreshes UpdatedAt using
 `updateTaskIfStatus`. Repeated DONE clicks do not write. The A–I contract is unchanged.
-Reminder deadlines accept strict `mm/dd/yyyy`, `yyyy-mm-dd`, or `dd/mm` (current Vietnam year).
+Reminder deadlines accept strict `mm/dd/yyyy`, `yyyy-mm-dd`, or `mm/dd` (current Vietnam year).
 Calendar dates are compared in Asia/Ho_Chi_Minh; invalid/empty dates show
 `Chưa xác định Deadline` without failing delivery. DONE/NOT DO rows are skipped when sending
 new reminders. Repeated reminder commands intentionally send new cards; no schedule is installed.
@@ -265,3 +265,5 @@ Share the spreadsheet with the existing service-account email as Editor. Writes 
 USER_ENTERED, so verify the Sheet locale parses ambiguous month-first dates correctly.
 Task Deadline column D also uses MM/DD/YYYY; convert existing day-first values before rollout.
 See [the complete configuration handoff](feedback-config-handoff.md).
+
+Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.

@@ -1,3 +1,4 @@
+// Sheet deadlines use month-first mm/dd (current Vietnam year) or mm/dd/yyyy; ISO is accepted.
 import { stripLeadingMentions } from "./message-mentions.js";
 import { normalizeSearchText } from "./sheet-task-updates.js";
 import { buildTaskReminderMessage } from "./seatalk.js";

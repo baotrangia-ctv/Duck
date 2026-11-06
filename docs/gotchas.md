@@ -173,7 +173,7 @@ Ordered roughly by blast radius.
 ## Reminder deadlines and DONE clicks use current Sheet state
 
 - **What:** Reminders skip DONE/NOT DO rows. Deadline text accepts mm/dd/yyyy, yyyy-mm-dd and
-  dd/mm in the current Vietnam year. Invalid dates show `Chưa xác định Deadline`.
+  mm/dd in the current Vietnam year. Invalid dates show `Chưa xác định Deadline`.
 - **Why:** Day comparisons must use Asia/Ho_Chi_Minh calendar dates, including near midnight UTC.
   JavaScript date rollover must not turn an invalid date such as 31/02 into a valid deadline.
 - **Where:** src/deadline-status.js, src/task-reminder.js, src/task-done.js.
@@ -221,7 +221,7 @@ Ordered roughly by blast radius.
 - **Do:** Treat the README path as an example, not a portable path; use your current repository
   root instead.
 
-Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and format column D accordingly. USER_ENTERED parsing depends on Sheet locale; the owner must verify ambiguous dates. Short no-year reminder values remain day-first in the current Vietnam year.
+Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and format column D accordingly. USER_ENTERED parsing depends on Sheet locale; the owner must verify ambiguous dates. Short no-year reminder values are month-first in the current Vietnam year.
 
 
 ## Feedback uses its own identity, configuration and transient state
@@ -247,3 +247,5 @@ Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and form
 ## Sheet free text uses literal input
 
 `src/sheet-text.js` prefixes formula/control starts (`=`, `+`, `-`, `@`, tab, CR) with a single quote for USER_ENTERED. Feedback text columns and Task text are protected; numeric IDs, date cells and fixed defaults retain their types. References retain newlines.
+
+Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.

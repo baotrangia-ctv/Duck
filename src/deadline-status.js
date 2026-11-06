@@ -12,8 +12,8 @@ function computeDeadlineStatus(deadline, now = new Date()) {
     const local = value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
     if (iso) [, year, month, day] = iso.map(Number);
     else if (local) {
-      day = Number(local[local[3] ? 2 : 1]);
-      month = Number(local[local[3] ? 1 : 2]);
+      day = Number(local[2]);
+      month = Number(local[1]);
       year = local[3] ? Number(local[3]) : part("year");
     } else return unknown;
     const date = new Date(Date.UTC(year, month - 1, day));

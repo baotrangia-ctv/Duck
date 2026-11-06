@@ -57,7 +57,7 @@ URLs or `N/A`, Type is user-confirmed, Priority is always `P2` and Status is alw
 Also format task Sheet Deadline column D as `MM/DD/YYYY` and **convert existing DD/MM/YYYY
 values before rollout**. Merely changing display formatting does not convert old text cells.
 Chat input remains day-first. Reminder full-date reads become month-first; legacy no-year
-`dd/mm` stays day-first in the current Vietnam year, and ISO `yyyy-mm-dd` is still accepted.
+`mm/dd` is month-first in the current Vietnam year, and ISO `yyyy-mm-dd` is still accepted.
 USER_ENTERED parsing depends on Sheet locale. Verify an ambiguous value such as `05/06/2026`
 means May 6, plus an unambiguous value such as `09/18/2026`, before enabling writes.
 
@@ -97,3 +97,5 @@ and the month-first deadline migration. These deployment/live-write checks remai
   guarantee exists. Check the Sheet before retrying an append with an uncertain transport outcome.
 - The feedback fixture suite runs under `npm test`; a separate feedback evaluator CLI was not
   added. Category suggestions are keyword-based by default and cannot be edited on the card.
+
+Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
