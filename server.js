@@ -116,6 +116,11 @@ const googleSheets = new GoogleSheetsClient({
   range: process.env.GOOGLE_SHEETS_RANGE || "A:I",
   tokenProvider: googleTokenProvider,
 });
+const tasksBot = {
+  id: "tasks", seatalk, signingSecret, sheets: googleSheets, extractor: taskExtractor,
+  writeEnabled: googleSheetsWriteEnabled,
+};
+
 const authAllowlist = createAllowlist({
   path: resolve(root, process.env.AUTH_ALLOWLIST_PATH || ".auth/allowlist.json"),
 });
@@ -203,7 +208,8 @@ function getHeader(request, name) {
   return Array.isArray(value) ? value[0] : value || "";
 }
 
-function signaturesMatch(rawBody, receivedSignature) {
+function signaturesMatch(rawBody, receivedSignature, context = tasksBot) {
+  const { signingSecret } = context;
   if (!signingSecret) return true;
   if (!receivedSignature) return false;
 
@@ -302,7 +308,8 @@ function parseSeaTalkEvent(payload) {
   };
 }
 
-function initialProcessingState() {
+function initialProcessingState(context = tasksBot) {
+  const taskExtractor = context.extractor;
   return {
     extraction: {
       status: taskExtractor.configured ? "queued" : "rules",
@@ -335,20 +342,21 @@ function initialProcessingState() {
   };
 }
 
-function addMessage(payload, receivedAt = new Date().toISOString()) {
+function addMessage(payload, receivedAt = new Date().toISOString(), context = tasksBot) {
   const parsed = parseSeaTalkEvent(payload);
   const id = payload?.event_id || parsed.messageId || `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const existing = messages.find((message) => message.id === id);
+  const existing = messages.find((message) => message.id === id && (message.bot || "tasks") === context.id);
   if (existing) return { record: existing, duplicate: true };
 
   const record = {
     id,
     receivedAt,
+    bot: context.id,
     timestamp: toIsoTime(payload?.timestamp),
     appId: payload?.app_id || "",
     parsed,
     payload,
-    processing: parsed.kind === "message" ? initialProcessingState() : null,
+    processing: parsed.kind === "message" ? initialProcessingState(context) : null,
   };
 
   messages.unshift(record);
@@ -1390,7 +1398,7 @@ function shouldProcessMessage(record) {
   return true;
 }
 
-async function handleWebhook(request, response) {
+async function handleWebhook(request, response, context = tasksBot) {
   const report = (status, outcome, eventType = "unknown", details = {}) => {
     const safeEventType = typeof eventType === "string" && /^[a-z_]{1,80}$/.test(eventType) ? eventType : "unknown";
     console.info("SeaTalk webhook:", JSON.stringify({ status, outcome, eventType: safeEventType, ...details }));
@@ -1413,20 +1421,20 @@ async function handleWebhook(request, response) {
     return;
   }
 
-  if (payload?.event_type !== "event_verification" && !signaturesMatch(rawBody, getHeader(request, "Signature"))) {
+  if (payload?.event_type !== "event_verification" && !signaturesMatch(rawBody, getHeader(request, "Signature"), context)) {
     report(401, getHeader(request, "Signature") ? "signature_mismatch" : "signature_missing", payload?.event_type);
     sendJson(response, 401, { ok: false, error: "Signature không hợp lệ" });
     return;
   }
 
   if (payload?.event_type === "event_verification") {
-    addMessage(payload);
+    addMessage(payload, undefined, context);
     report(200, "verification", payload.event_type);
     sendJson(response, 200, payload.event || {});
     return;
   }
 
-  const { record, duplicate } = addMessage(payload);
+  const { record, duplicate } = addMessage(payload, undefined, context);
   report(200, "accepted", payload?.event_type, { duplicate, processed: shouldProcessMessage(record) });
   if (!duplicate && shouldProcessMessage(record)) {
     void processTask(record);

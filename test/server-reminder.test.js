@@ -91,6 +91,7 @@ test("webhook dispatches task_done to the DONE handler", async () => {
   const calls = [];
   const record = { id: "event", parsed: { kind: "interaction", buttonValue: "task:done:12" } };
   const handler = serverFunction("handleWebhook", "serveStatic", {
+    tasksBot: { id: "tasks" },
     readRequestBody: async () => Buffer.from("{}"),
     getHeader: () => "", signaturesMatch: () => true,
     addMessage: () => ({ record, duplicate: false }),
@@ -110,6 +111,7 @@ test("webhook logs distinguish accepted, verification and rejected events withou
       event: { text: { content: "private-message-content" }, email: "private-email@example.com" },
     };
     const handler = serverFunction("handleWebhook", "serveStatic", {
+      tasksBot: { id: "tasks" },
       console: { info: (...args) => logs.push(args.join(" ")) },
       readRequestBody: async () => {
         if (scenario === "body_rejected") throw new Error("body too large");
