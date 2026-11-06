@@ -243,3 +243,7 @@ Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and form
 - Feedback Type suggestions can be corrected by the sender; Category cannot. Keyword rules
   can misclassify content. No feedback thread listener, reminders, status update or task-style
   clarification is implemented.
+
+## Sheet free text uses literal input
+
+`src/sheet-text.js` prefixes formula/control starts (`=`, `+`, `-`, `@`, tab, CR) with a single quote for USER_ENTERED. Feedback text columns and Task text are protected; numeric IDs, date cells and fixed defaults retain their types. References retain newlines.

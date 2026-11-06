@@ -1,3 +1,4 @@
+import { literalSheetText } from "./sheet-text.js";
 import { SheetsClient, normalizeSpreadsheetId } from "./sheets-client.js";
 import { findMatchingSheetTasks, sheetRowToTask } from "./sheet-task-updates.js";
 
@@ -17,7 +18,7 @@ function columnLetter(index) {
 function buildTaskRow({ id, task, taskContent, pic, deadline, priority, status, createdAt, updatedAt, creator }) {
   return [[
     Number.isInteger(id) ? id : "",
-    task || taskContent || "",
+    literalSheetText(task || taskContent || ""),
     pic || "",
     deadline || "",
     priority || "",

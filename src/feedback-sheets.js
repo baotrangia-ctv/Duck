@@ -1,3 +1,4 @@
+import { literalSheetText } from "./sheet-text.js";
 import { SheetsClient } from "./sheets-client.js";
 
 function feedbackDate(value = new Date()) {
@@ -9,7 +10,7 @@ function feedbackDate(value = new Date()) {
 function buildFeedbackRow({ no, name, category = "OTHER", createdAt, description = "", references = [], type = "IMPROVEMENT" }) {
   const email = String(name || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("Thiếu email người gửi. Vui lòng gửi lại góp ý bằng tài khoản SeaTalk có email.");
-  return [[no, email, category, createdAt, description, references.length ? references.join("\n") : "N/A", type, "P2", "OPEN"]];
+  return [[no, literalSheetText(email), literalSheetText(category), createdAt, literalSheetText(description), literalSheetText(references.length ? references.join("\n") : "N/A"), literalSheetText(type), "P2", "OPEN"]];
 }
 
 class FeedbackSheetsClient extends SheetsClient {

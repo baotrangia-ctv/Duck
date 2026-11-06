@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GoogleSheetsClient } from "../src/google-sheets.js";
+import { GoogleSheetsClient, buildTaskRow } from "../src/google-sheets.js";
 
 function clientWithResponse(status, { now = () => 1_800_000_000_000, fetchImpl } = {}) {
   const tokenProvider = {
@@ -111,4 +111,13 @@ test("find, append, and update keep their Sheets API requests and A-I row shape"
   assert.equal(updatedRow[0], 7);
   assert.equal(updatedRow[8], "creator@example.com");
   assert.ok(requests.every((request) => request.headers.Authorization === "Bearer access-token"));
+});
+
+
+test("task text neutralizes formula prefixes without changing other columns", () => {
+  for (const prefix of ["=", "+", "-", "@", "\t", "\r", ""]) {
+    const text = prefix + "sample";
+    assert.deepEqual(buildTaskRow({ id: 1, task: text, pic: "a@example.com", deadline: "10/25/2026", priority: "P2" })[0],
+      [1, prefix ? "'" + text : text, "a@example.com", "10/25/2026", "P2", "TODO", "", "", ""]);
+  }
 });

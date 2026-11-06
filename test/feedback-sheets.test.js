@@ -38,3 +38,18 @@ test("failed feedback append releases the queue and maps auth failures", async (
   client.fetchImpl = async (url, options) => ({ ok: true, json: async () => options.method === "POST" ? { updates: {} } : { values: [] } });
   assert.equal((await client.appendFeedback({ name: "a@example.com" })).no, 1);
 });
+
+
+test("feedback free text neutralizes all formula prefixes", () => {
+  for (const prefix of ["=", "+", "-", "@", "\t", "\r", ""]) {
+    const text = prefix + "sample";
+    const safe = prefix ? "'" + text : text;
+    const row = buildFeedbackRow({ no: 3, name: (["@", "\t", "\r", ""].includes(prefix) ? "u" : prefix) + "user@example.com", category: text, createdAt: "10/25/2026", description: text, references: [text, "https://b.invalid"], type: text })[0];
+    assert.equal(row[1], ["=", "+", "-"].includes(prefix) ? "'" + prefix + "user@example.com" : "uuser@example.com");
+    for (const index of [2, 4, 6]) assert.equal(row[index], safe);
+    assert.equal(row[5], safe + "\nhttps://b.invalid");
+    assert.equal(row[0], 3);
+    assert.equal(row[3], "10/25/2026");
+    assert.deepEqual(row.slice(7), ["P2", "OPEN"]);
+  }
+});
