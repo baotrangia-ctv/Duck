@@ -1,0 +1,13 @@
+[
+  { "message": "FPS giật và lag", "category": "PERFORMANCE", "type": "IMPROVEMENT" },
+  { "message": "Lỗi script Lua", "category": "SCRIPTING", "type": "BUG" },
+  { "message": "Gravity collision broken", "category": "PHYSICS", "type": "BUG" },
+  { "message": "Cải thiện giao diện", "category": "UI/UX", "type": "IMPROVEMENT" },
+  { "message": "Thêm mechanics gameplay", "category": "GAMEPLAY", "type": "FEATURE REQUEST" },
+  { "message": "Add editor shortcut", "category": "TOOL", "type": "FEATURE REQUEST" },
+  { "message": "Compile error", "category": "BUILD", "type": "BUG" },
+  { "message": "Hiệu ứng đẹp hơn", "category": "VFX", "type": "IMPROVEMENT" },
+  { "message": "Tài liệu không hoạt động", "category": "DOCUMENT", "type": "BUG" },
+  { "message": "Một góp ý chung", "category": "OTHER", "type": "IMPROVEMENT" },
+  { "message": "Feature request: new feature", "category": "OTHER", "type": "FEATURE REQUEST" }
+]

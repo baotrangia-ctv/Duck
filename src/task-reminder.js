@@ -1,22 +1,10 @@
+import { stripLeadingMentions } from "./message-mentions.js";
 import { normalizeSearchText } from "./sheet-task-updates.js";
 import { buildTaskReminderMessage } from "./seatalk.js";
 export { computeDeadlineStatus } from "./deadline-status.js";
 
 function parseReminderCommand(text, payload) {
-  const source = String(text ?? "");
-  const mentions = payload?.event?.message?.text?.mentioned_list;
-  let start = 0;
-  // Display names can contain spaces; only remove verified leading mention spans.
-  for (const mention of Array.isArray(mentions) ? [...mentions].sort((a, b) => a?.location - b?.location) : []) {
-    const location = mention?.location;
-    const length = mention?.length;
-    if (!Number.isInteger(location) || !Number.isInteger(length) || length <= 0
-      || location < start || location + length > source.length
-      || source.slice(start, location).trim()
-      || !mention.username || source.slice(location, location + length).trim() !== `@${mention.username}`) continue;
-    start = location + length;
-  }
-  const match = source.slice(start).trim().match(/^(.*?)\s*:\s*([\s\S]*)$/);
+  const match = stripLeadingMentions(text, payload).match(/^(.*?)\s*:\s*([\s\S]*)$/);
   if (!match) return null;
   const command = normalizeSearchText(match[1]).replace(/^(?:@\S+\s+)+/, "");
   if (command !== "cac task sau can remind") return null;
