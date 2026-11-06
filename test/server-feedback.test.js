@@ -34,7 +34,7 @@ function setup() {
     parseConfirmationButtonValue: () => null,
     googleSheetsWriteEnabled: false,
   };
-  const names = ["getHeader", "signaturesMatch", "toIsoTime", "parseSeaTalkEvent", "initialProcessingState", "addMessage", "updateProcessing", "handleWebhook", "hasInvalidOrigin"];
+  const names = ["getHeader", "signaturesMatch", "toIsoTime", "parseSeaTalkEvent", "initialProcessingState", "addMessage", "findTaskRecord", "updateProcessing", "handleWebhook", "hasInvalidOrigin"];
   const api = runInNewContext(names.map(declaration).join("\n") + `\n({ ${names.join(",")} })`, globals);
   globals.feedbackFlow = createFeedbackFlow(context, { updateProcessing: api.updateProcessing });
   const routeSource = source.slice(source.indexOf("const server = createServer("), source.indexOf("server.listen("));
@@ -86,6 +86,7 @@ test("each webhook uses its own signing secret and deduplication namespace", asy
   assert.equal((await s.webhook(mention())).status, 200);
   assert.equal((await s.webhook(mention(), { bot: s.globals.tasksBot })).status, 200);
   assert.equal(s.messages.filter((m) => m.id === "same-id").length, 2);
+  assert.equal(s.api.findTaskRecord("same-id").bot, "tasks");
   const verified = await s.webhook({ event_type: "event_verification", event: { challenge: "fake" } }, { signature: false });
   assert.equal(verified.data.challenge, "fake");
 });

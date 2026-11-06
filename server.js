@@ -394,6 +394,10 @@ function addMessage(payload, receivedAt = new Date().toISOString(), context = ta
   return { record, duplicate: false };
 }
 
+function findTaskRecord(recordId) {
+  return messages.find((item) => item.id === recordId && (item.bot || "tasks") === "tasks");
+}
+
 function updateProcessing(record, patch) {
   const current = record.processing || initialProcessingState();
   record.processing = {
@@ -809,7 +813,7 @@ async function updateSheetUpdateDraft(value, clickRecord) {
   if (!isSheetUpdateClickAuthorized(clickRecord, pending)) return { handled: true, ignored: true };
   if (pending.fieldUpdatePromise) return pending.fieldUpdatePromise;
 
-  const record = messages.find((item) => item.id === pending.recordId) || clickRecord;
+  const record = findTaskRecord(pending.recordId) || clickRecord;
   const nextValue = action.kind === "sheet_update_priority" ? action.value : resolveDeadlineQuickPick(action.value);
   if (!nextValue) return { handled: false, error: "Giá trị cập nhật không hợp lệ." };
   pending.fields[action.kind === "sheet_update_priority" ? "priority" : "deadline"] = nextValue;
@@ -831,7 +835,7 @@ async function confirmSheetUpdate(value, clickRecord) {
   if (!isSheetUpdateClickAuthorized(clickRecord, pending)) return { handled: true, ignored: true };
   if (pending.confirmPromise) return pending.confirmPromise;
 
-  const record = messages.find((item) => item.id === pending.recordId) || clickRecord;
+  const record = findTaskRecord(pending.recordId) || clickRecord;
   updateProcessing(record, { sheet: { status: "writing", error: "" }, confirmation: { status: "writing", error: "" } });
   const promise = (async () => {
     try {
@@ -1176,7 +1180,7 @@ async function confirmTaskInternal(value, clickRecord, pending, session, task) {
   }
   if (task.written && task.rowNumber) return { handled: true, alreadyWritten: true };
 
-  const record = messages.find((item) => item.id === task.recordId) || clickRecord;
+  const record = findTaskRecord(task.recordId) || clickRecord;
   const draft = draftFromFields(task.fields || {}, task, record);
   const missing = missingRequiredFields(draft);
   if (missing.length) {
@@ -1262,7 +1266,7 @@ async function updateDraftFieldAndRedrawInternal(action, clickRecord, pending, s
   }
   if (task.written && task.rowNumber) return { handled: true, alreadyWritten: true };
 
-  const record = messages.find((item) => item.id === task.recordId) || clickRecord;
+  const record = findTaskRecord(task.recordId) || clickRecord;
   const nextValue = action.kind === "priority"
     ? action.value
     : resolveDeadlineQuickPick(action.value);
@@ -1316,7 +1320,7 @@ async function handleClarificationInternal(action, clickRecord, session, clarifi
     return { handled: true, ignored: true };
   }
 
-  const record = messages.find((item) => item.id === clarification.recordId);
+  const record = findTaskRecord(clarification.recordId);
   if (!record) return { handled: false, error: "Tin nhắn cần chọn task không còn tồn tại." };
 
   const task = action.kind === "clarify_new"
