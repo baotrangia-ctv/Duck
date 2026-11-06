@@ -222,3 +222,24 @@ Ordered roughly by blast radius.
   root instead.
 
 Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and format column D accordingly. USER_ENTERED parsing depends on Sheet locale; the owner must verify ambiguous dates. Short no-year reminder values remain day-first in the current Vietnam year.
+
+
+## Feedback uses its own identity, configuration and transient state
+
+- Feedback callback aliases are public server-to-server routes, verified against
+  FEEDBACK_SEATALK_SIGNING_SECRET. Do not point both SeaTalk apps at the task callback.
+  An incomplete feedback app/Sheet configuration returns 503; task routes keep working.
+- Task confirmation's legacy missing-identity behavior remains unchanged. Feedback reuses
+  the fail-closed unwritten-task identity predicate, so only the original sender can act.
+  Missing sender email blocks the Sheet write even when employee_code authorizes the click.
+- feedbackDrafts and dedupe records disappear on restart. Ask senders to submit unconfirmed
+  reports again after deployment. History is capped at 100 across both bots and DELETE clears
+  both tabs, but neither operation clears drafts. No durable exactly-once guarantee exists.
+- A successful write followed by failed card update stays written; retrying Confirm redraws
+  without appending. An uncertain append transport outcome must be checked against the Sheet
+  before manually retrying. IDs and append queues are only safe within one process/client.
+- Attachment file IDs are not downloadable URLs. Only URLs present in text are extracted;
+  media payload URLs remain unverified and Reference defaults to N/A.
+- Feedback Type suggestions can be corrected by the sender; Category cannot. Keyword rules
+  can misclassify content. No feedback thread listener, reminders, status update or task-style
+  clarification is implemented.

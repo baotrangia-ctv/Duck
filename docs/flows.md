@@ -229,3 +229,42 @@ builder can still parse if their shape is valid; handlers may validate them furt
 | task:sheet-update:deadline:<updateId>:<value> | sheet_update_deadline | updateSheetUpdateDraft; quick-pick value is resolved by resolveDeadlineQuickPick |
 
 Task deadlines are stored and displayed as MM/DD/YYYY; Vietnamese chat input remains day-first.
+
+
+## Feedback Collection
+
+1. SeaTalk sends a group mention or subscriber DM to `/feedback/callback` (alias
+   `/webhook/seatalk-feedback`). The feedback app and spreadsheet must be configured;
+   otherwise the callback returns 503 without affecting task routes. Verification events
+   echo event as before; other requests validate the feedback signing secret.
+2. addMessage tags and deduplicates `(bot, id)`. Only the group mention and two supported
+   subscriber-message event names enter feedback-flow. Thread replies and generic events
+   remain visible but do not produce drafts.
+3. The extractor strips verified leading mentions, preserves the report, suggests Category
+   and Type, and collects text HTTP(S) URLs. Empty text gets a Vietnamese content request
+   and no card. Unknown Category falls back to OTHER; Type falls back to IMPROVEMENT.
+4. A new independent draft receives an interactive card in the source conversation. Category
+   is informational. BUG / IMPROVEMENT / FEATURE REQUEST buttons mark the current choice;
+   Xác nhận confirms it. Only the original sender can act; missing identity is rejected.
+5. Type clicks queue a redraw. Confirm checks sender email, the write flag, Sheet configuration
+   and authorization. Gates report failed (missing email), paused, not_configured or auth_required.
+   Append failures report failed. No task session, clarification, chat revision, reminders,
+   assignment DM, acknowledgement or DONE behavior is invoked.
+6. Confirm queues one max(No)+1 append in the feedback Sheet; Priority=P2 and Status=OPEN.
+   State becomes written before replacing the card with a button-free card showing No.
+   Concurrent/repeated clicks cannot append again within this process.
+7. `/api/feedback/test-message` is owner-only and extracts a preview without card, draft or
+   Sheet write. `/api/feedback/google/status` is readable by owner/viewer and adds botEnabled
+   to the familiar status shape. Existing `/api/google/status` stays unchanged.
+
+| Value | Action |
+|---|---|
+| fb:confirm:<draftId> | Confirm the original sender's feedback |
+| fb:confirmed:<draftId> | Accepted display-only grammar; never initiates a write |
+| fb:type:<draftId>:BUG | Select BUG and redraw |
+| fb:type:<draftId>:IMPROVEMENT | Select IMPROVEMENT and redraw |
+| fb:type:<draftId>:FEATURE_REQUEST | Select FEATURE REQUEST and redraw |
+
+`feedback-routing.js` parses only these values; the task callback grammar is unchanged.
+Dashboard tabs use #tasks / #feedback, remember the selected tab locally, and filter metrics,
+feed, table, callback URL and Sheets status by bot. Clearing history clears both tabs.

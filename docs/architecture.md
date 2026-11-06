@@ -4,6 +4,14 @@
 
 ```mermaid
 flowchart TD
+  ST -->|POST feedback callback| FB[Feedback bot context]
+  FB --> FE[feedback-extractor and feedback-flow]
+  FE --> FC[feedback card and sender-only callbacks]
+  FC --> FS[FeedbackSheetsClient]
+  FS --> SC[SheetsClient shared transport]
+  GS --> SC
+  SC --> SA
+  FE --> STORE
   ST[SeaTalk Open Platform] -->|POST callback aliases| WH[handleWebhook]
   WH --> PARSE[parseSeaTalkEvent]
   WH -->|new message| ROUTE[processTask and route selection]
@@ -43,13 +51,20 @@ README/source mismatch in [gotchas](gotchas.md).
 |---|---|---|
 | server.js | All src modules listed below | Owns HTTP routing, wiring, mutable process state, and end-to-end flow |
 | src/task-extractor.js | node:fs, node:url | Reads policy files and implements extraction/date logic and optional LLM calls |
-| src/google-sheets.js | sheet-task-updates.js | Google Sheets API calls, row conversion/search, access status and serialized writes |
+| src/google-sheets.js | sheets-client.js, sheet-task-updates.js | Google Sheets API calls, row conversion/search, access status and serialized writes |
+| src/feedback-config.js | No project modules | Optional feedback group and public signing-secret guard |
+| src/feedback-extractor.js | message-mentions.js, node:fs | Closed category/type enums, rule policy and optional providers |
+| src/feedback-flow.js | feedback-card.js, feedback-routing.js, confirmation-auth.js, feedback-sheets.js | Independent sender-only feedback draft lifecycle |
+| src/feedback-card.js, src/feedback-routing.js | No project modules | Feedback cards and additive callback grammar |
+| src/feedback-sheets.js | sheets-client.js | Feedback row contract and Vietnam-local date |
+| src/sheets-client.js | No project modules | Shared REST transport, access checks, numeric IDs and serialization |
+| src/message-mentions.js | No project modules | Verified leading mention spans, shared with reminders |
 | src/google-service-account.js | node:crypto, node:fs | Loads a service-account key, signs JWT assertions and caches access tokens |
 | src/allowlist.js | node:fs | Reloads owner/viewer email lists on mtime changes and fails closed |
 | src/session.js | node:crypto, node:fs, node:path | Signs, verifies, renews and clears dashboard session cookies; persists a generated key when needed |
 | src/google-login.js | node:crypto, session.js | Handles state-bound Google login and verified-email allowlisting |
 | src/access-control.js | No project modules | Pure route-role table, loopback and same-origin checks |
-| src/seatalk.js | No project modules | SeaTalk API client and outbound card/text builders |
+| src/seatalk.js | deadline-status.js | SeaTalk API client and outbound card/text builders |
 | src/thread-sessions.js | No project modules | Pure session/task/clarification model and message-based routing |
 | src/confirmation-auth.js | No project modules | Identity normalization and authorization predicates |
 | src/confirmation-routing.js | No project modules | Parses callback button values into actions |
@@ -71,7 +86,8 @@ acknowledgement handler re-reads the row and changes TODO to IN PROGRESS with a 
 
 | State | Key / content | Creation and cleanup | Restart consequence |
 |---|---|---|---|
-| messages | Array keyed for duplicate search by record.id; id is event_id, parsed messageId, or a local synthetic ID. Records hold parsed data, raw payload, and processing state. | addMessage prepends newest first; capped at 100. DELETE /api/messages empties only this array. | Dashboard history and dedupe records are lost. |
+| messages | Array keyed for duplicate search by (bot, record.id); id is event_id, parsed messageId, or a local synthetic ID. Records hold parsed data, raw payload, and processing state. | addMessage prepends newest first; capped at 100. DELETE /api/messages empties only this array. | Dashboard history and dedupe records are lost. |
+| feedbackDrafts | draftId → original sender identity, fields, source record, card ID, queue and state | Created for each nonempty feedback message; no TTL; history clear does not remove drafts | Unconfirmed cards cannot be resumed; written state and click idempotence are process-local |
 | clients | Set of open SSE response objects | Added by handleStream; removed on response close or auth recheck | Browser reconnects and receives a fresh snapshot. |
 | googleLogin.states | Random state → expiration timestamp | Created by `GET /auth/login`; expires after 10 minutes and is consumed once by the callback | Pending login handshakes fail. |
 | threadSessions | Key is group:<groupId>:thread:<threadId-or-messageId>, single:<employeeCode>, or sender:<senderId>; value holds target, tasks keyed by shortId, and pendingClarifications keyed by clarifyId. | Created on first routed message; no runtime eviction | Drafts, short IDs, routing history, and pending clarification choices disappear. |
@@ -107,3 +123,22 @@ handleWebhook sends the HTTP response without awaiting processTask or interactio
 extraction, card delivery, or Sheet work finishes. Handled failures are written to the
 record's extraction/sheet/confirmation state and broadcast as processing SSE packets; they
 are not returned as the webhook response.
+
+
+## Two bot contexts
+
+server.js wires `{ id, seatalk, signingSecret, sheets, extractor }` plus enabled/write flags.
+Task aliases retain their existing task-specific orchestration. The feedback callback passes
+its own context to signature validation, deduplication and initial processing. It dispatches
+only mention/DM records to feedback-flow; thread events are visible but never extracted.
+Task lookup helpers filter out feedback records even if both bots receive the same event ID.
+SSE message records and processing packets include bot; the dashboard filters without separate
+streams. DELETE /api/messages clears both tabs' visible history only.
+
+Feedback uses a serial promise queue per draft for Type changes, card redraws and Confirm.
+Authorization runs before queuing and fails closed through the existing unwritten-task identity
+predicate. A successful append sets state to written before card update; a redraw failure cannot
+trigger another append. A failed append returns to draft for an explicit retry. As with tasks,
+a transport failure after Google committed a write can leave its outcome uncertain; there is no
+durable cross-process idempotency key. The shared transport owns one queue per client, not one
+queue across the two different spreadsheets or across replicas.

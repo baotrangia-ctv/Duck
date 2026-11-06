@@ -80,7 +80,7 @@ change have the spec's usual SemVer meaning.
 Choose an area noun from this list; add a new noun only if none fits, then reuse it:
 
 extractor, deadline, priority, pic, prompt, seatalk, card, sheets, sheet-update, thread,
-auth, routing, server, dashboard, config, eval, rules, deps.
+auth, routing, server, dashboard, config, eval, rules, deps, feedback.
 
 Omit scope when the commit spans several areas or is repo-wide.
 

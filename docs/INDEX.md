@@ -25,6 +25,8 @@
 | [git-workflow.md](git-workflow.md) | Binding branch, commit, and pre-commit rules | Before every commit |
 | [Deployment skill](../.agents/skills/deploy-duck/SKILL.md) | Demo System ZIP packaging, complete configuration preflight, integration diagnostics | Deploying or diagnosing the hosted bot |
 | [New-device setup](../.agents/skills/deploy-duck/references/new-device.md) | Minimal env, credential recovery, allowlist/key/session bootstrap | Moving to another machine or restoring missing configuration |
+| [feedback-config-handoff.md](feedback-config-handoff.md) | Owner setup, date migration and offline verification limits | Enabling Feedback Collection |
+| [feedback-collection-plan.md](feedback-collection-plan.md) | Approved implementation contract and commit sequence | Reviewing scope |
 | [codex-prompt-agent-docs.md](codex-prompt-agent-docs.md) | Authoring prompt for this documentation set | Revising the agent-doc requirements |
 | [../src/AGENTS.md](../src/AGENTS.md) and [../src/CLAUDE.md](../src/CLAUDE.md) | Source-module local rules and Claude import | Changing src modules |
 | [../rules/AGENTS.md](../rules/AGENTS.md) and [../rules/CLAUDE.md](../rules/CLAUDE.md) | Extraction policy editing rules and Claude import | Changing rules/*.md |
@@ -38,6 +40,10 @@
 | [../server.js](../server.js) | HTTP server, routes, in-memory orchestration | handleWebhook, processTask, confirmTask, createServer handler | Changing routes or end-to-end behavior |
 | [../src/task-extractor.js](../src/task-extractor.js) | Rules, hints, LLM requests, date and field resolution | createTaskExtractor, normalizeDeadline, extractPayloadHints, parseTaskFields | Changing extraction |
 | [../src/seatalk.js](../src/seatalk.js) | SeaTalk client and outbound text/card shapes | SeaTalkClient, buildConfirmationMessage, buildTaskClarificationMessage | Changing SeaTalk messages |
+| [../src/feedback-flow.js](../src/feedback-flow.js) | Independent feedback lifecycle and sender-only callbacks | createFeedbackFlow | Changing feedback orchestration |
+| [../src/feedback-extractor.js](../src/feedback-extractor.js) | Rules and optional provider feedback classifier | createFeedbackExtractor | Changing feedback fields |
+| [../src/feedback-card.js](../src/feedback-card.js), [feedback-routing.js](../src/feedback-routing.js) | Feedback cards and fb: grammar | buildFeedbackCard, parseFeedbackButtonValue | Changing feedback buttons |
+| [../src/feedback-sheets.js](../src/feedback-sheets.js), [sheets-client.js](../src/sheets-client.js) | Feedback rows and shared Sheet transport/queue | FeedbackSheetsClient, SheetsClient | Changing Sheet behavior |
 | [../src/google-sheets.js](../src/google-sheets.js) | Google Sheets REST calls and row conversion/search | GoogleSheetsClient, buildTaskRow | Changing Sheets |
 | [../src/google-service-account.js](../src/google-service-account.js) | Service-account key loading and cached signed-token requests | GoogleServiceAccountTokenProvider | Changing Sheets credentials |
 | [../src/allowlist.js](../src/allowlist.js) | Reloadable owner/viewer allowlist | createAllowlist | Changing dashboard access |

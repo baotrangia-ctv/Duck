@@ -33,7 +33,6 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Auth | AUTH_SESSION_SECRET | unset | No | HMAC key; if unset, a random key is persisted at .auth/session-secret |
 | Auth | AUTH_SESSION_TTL_DAYS | 30 | No | Sliding session lifetime |
 | Auth | AUTH_DISABLED | false | No | Only exact `true` disables auth; loopback HOST required |
-
 | Feedback | FEEDBACK_SEATALK_APP_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_SEATALK_APP_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_SEATALK_SIGNING_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
@@ -85,6 +84,9 @@ no CORS headers.
 | GET | / | Serve dashboard index | Owner or viewer session |
 | GET | /<static path> | Serve a file from public/ | Owner or viewer session |
 | GET | /login, /login.html | Serve public login page; auto-start unless error or loggedout=1 | Public |
+| POST | /feedback/callback, /webhook/seatalk-feedback | Feedback webhook; 503 until app/Sheet configured | Public, feedback signature |
+| GET | /api/feedback/google/status | Feedback Sheet status, writeEnabled and botEnabled | Owner or viewer session |
+| POST | /api/feedback/test-message | Feedback extraction preview; no card or write | Owner session |
 | POST | /callback | SeaTalk callback | Public; optional Signature header check |
 | POST | /seatalk/callback | Callback alias | Public; optional Signature header check |
 | POST | /webhook/seatalk | Callback alias | Public; optional Signature header check |
@@ -231,3 +233,35 @@ The `Google login:` log line has the error code and safe provider detail.
 32-byte key to `.auth/session-secret` with mode 0600 so cookies remain valid after restarts.
 
 Feedback is disabled with incomplete app/Sheet configuration. When any FEEDBACK_* value is selected for packaging, supply all four app ID, app secret, signing secret and spreadsheet ID fields. Public runtime refuses an enabled feedback bot without its signing secret.
+
+
+## Feedback Sheet and configuration
+
+Use a separate SeaTalk app and spreadsheet for Feedback Collection. The service-account token
+provider is shared; dashboard Google OAuth credentials do not authorize Sheet writes.
+`FEEDBACK_EXTRACTOR=rules` is the default; `chatflow`, `compass` and `auto` use the existing
+CHATFLOW_* / COMPASS_* settings. Unavailable providers or malformed output fall back to rules.
+All feedback example values are commented and empty. The sheet name defaults to Sheet1 and
+writes default to false. App ID, app secret and spreadsheet ID enable the runtime feature;
+public binding additionally requires its signing secret. Incomplete configuration disables
+only feedback and logs a configuration-incomplete line. Packaging is stricter: selecting
+any feedback variable requires all four required fields together.
+
+Manually create A1:I1 (the app never writes headers):
+
+| Column | Header | Value |
+|---|---|---|
+| A | No | max(A)+1, under the feedback client's append queue |
+| B | Name | Lowercase sender email; missing email blocks writing |
+| C | Category | Suggested closed enum; not user-confirmed |
+| D | Created At | Message receipt date, MM/DD/YYYY, Asia/Ho_Chi_Minh |
+| E | Description | Original report after verified leading mentions are stripped |
+| F | Reference (Image/Video) | Message HTTP(S) URLs joined by newline; otherwise N/A |
+| G | Type | BUG, IMPROVEMENT or FEATURE REQUEST, confirmed by sender |
+| H | Priority | P2 |
+| I | Status | OPEN |
+
+Share the spreadsheet with the existing service-account email as Editor. Writes use
+USER_ENTERED, so verify the Sheet locale parses ambiguous month-first dates correctly.
+Task Deadline column D also uses MM/DD/YYYY; convert existing day-first values before rollout.
+See [the complete configuration handoff](feedback-config-handoff.md).

@@ -132,3 +132,34 @@ Nếu muốn dùng Compass trực tiếp (theo mẫu project `Claude`), đặt `
 Lịch sử hiện chỉ lưu trong bộ nhớ và sẽ reset khi restart server; đây là chủ ý để bản đầu tập trung vào việc nhận và quan sát callback.
 
 Tài liệu tham khảo: [SeaTalk Open Platform](https://open.seatalk.io/docs/introduction-to-seatalk-open-platform) và [SeaTalk CSBot callback adapter](https://github.com/seatalk-io/cs-bot/tree/main/cs_bot/adapters/sop_bot).
+
+
+## Feedback Collection
+
+Dashboard có hai tab **Tasks Assignment** và **Feedback Collection**, với URL `#tasks` và
+`#feedback`. Mỗi tab có lịch sử, số liệu, bảng dữ liệu, callback URL và trạng thái Sheet riêng.
+Nút xóa lịch sử xóa cả hai tab; nút gửi thử chỉ tạo dữ liệu xem trước, không gửi card hay ghi Sheet.
+
+Bot góp ý dùng **app SeaTalk riêng** và **Google Sheet riêng**. Callback là
+`https://<public-domain>/feedback/callback` (alias `/webhook/seatalk-feedback`). Đăng ký event
+nhắc tên trong nhóm, tin nhắn riêng từ subscriber và bấm nút interactive; cấp quyền gửi tin nhắn
+cho người dùng bot và nhóm. Bot bỏ qua trả lời trong luồng.
+
+Sau khi nhận góp ý, bot gợi ý Category và Type. Người gửi chọn **BUG / IMPROVEMENT /
+FEATURE REQUEST**, rồi bấm **Xác nhận**. Chỉ người gửi ban đầu được thao tác. Category chỉ để
+tham khảo. Thiếu email người gửi thì không ghi. Bảng mới dùng header A1:I1:
+
+`No, Name, Category, Created At, Description, Reference (Image/Video), Type, Priority, Status`
+
+Name là email viết thường; Created At là ngày nhận theo giờ Việt Nam, định dạng MM/DD/YYYY;
+Reference là URL trong nội dung hoặc N/A; Priority=P2, Status=OPEN. Share Sheet cho service
+account hiện tại với quyền Editor. Bot không tự tạo header.
+
+Điền trọn nhóm FEEDBACK_* trong `.env` theo [hướng dẫn cấu hình](docs/feedback-config-handoff.md).
+Mặc định bot góp ý chưa bật và ghi Sheet tắt; chưa có cấu hình thì callback trả 503, không ảnh
+hưởng bot giao việc. Dùng FEEDBACK_EXTRACTOR=rules để không cần LLM. Bot không có nhắc việc,
+cập nhật trạng thái, nghe thread hoặc sửa góp ý qua chat; draft chưa xác nhận mất khi restart.
+
+**Chuyển đổi Deadline:** Sheet task cột D nay dùng MM/DD/YYYY. Nội dung chat như 18/9/2026
+vẫn hiểu là ngày 18 tháng 9. Chủ Sheet cần chuyển dữ liệu cũ từ DD/MM/YYYY, định dạng lại cột D
+và kiểm tra locale với ngày dễ nhầm tháng/ngày trước khi triển khai.

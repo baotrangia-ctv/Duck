@@ -15,6 +15,12 @@ compares fixture expectations for deadline, priority, and task.
 
 | File | Coverage |
 |---|---|
+| test/feedback-config.test.js | Disabled/incomplete feedback settings and non-loopback signing-secret guard |
+| test/feedback-extractor.test.js, fixtures/feedback-cases.json | All categories/types, mention stripping, empty content, references and fake provider fallback |
+| test/feedback-card.test.js | Suggested type marks, button-free completion and isolated callback grammar |
+| test/feedback-sheets.test.js | A:I rows, fixed defaults, Vietnam date boundary, queued max(No)+1 and failure recovery |
+| test/server-feedback.test.js | Actual webhook/HTTP handler functions in VM with fakes: per-bot signatures, dedupe, 503, sender checks, type redraw, repeated confirms, gates, dry run, thread filtering and redraw failures |
+| test/dashboard-feedback.test.js | DOM fakes: owner/viewer actions, tab routing/storage/keyboard, filtering, escaping, per-tab status and bot-tagged SSE |
 | test/task-extractor.test.js | JSON parsing, prompt, deterministic and mocked LLM extraction, deadlines, priorities, revisions, card builders, SeaTalk calls and auth |
 | test/google-service-account.test.js | Generated-key JWT signature/claims, token cache and concurrent refresh, invalid key handling |
 | test/google-sheets.test.js | Service-account status, Sheet access cache, and 403/404 error mapping |
@@ -34,13 +40,15 @@ compares fixture expectations for deadline, priority, and task.
 | test/fixtures/extraction-cases.json | 46 input messages with deadline, priority, and task expectations |
 | test/eval-extract | CLI evaluator for fixture exact-match rates |
 
-There is no direct test import of server.js. Reminder tests evaluate selected orchestration
-functions in a VM with injected fakes to avoid startup credential-file reads and network calls.
-They exercise routing but do not start an HTTP listener. Full HTTP route handling, webhook
-signature validation, deduplication and SSE lifecycle still lack a server-level integration
-suite. A local HTTP smoke check remains useful before deployment when credential-file access
-is permitted. Contacts tests follow the official `employees` response using fakes; they do not
-verify deployed app permissions or Service Scope. Live read-only diagnosis requires authorization.
+There is no direct test import of server.js: importing it loads local configuration and starts
+listening. Reminder tests evaluate selected functions in a VM; feedback integration tests evaluate
+the actual HTTP handler, webhook, signature, normalization and state functions in a VM with fake
+clients and request/response objects. These tests do not read workspace credentials, open a TCP
+listener, or call external services. They cover authorization dispatch, bot isolation and feedback
+lifecycle, but not full startup, real socket/SSE lifecycle or deployed SeaTalk/Google behavior.
+Dashboard tests use DOM/EventSource/fetch fakes; browser layout remains a manual verification.
+Contacts tests fake documented responses and cannot verify deployed app permissions or Service
+Scope. Live diagnosis requires separate authorization.
 
 ## Fakes and fixture workflow
 
@@ -67,7 +75,7 @@ verify deployed app permissions or Service Scope. Live read-only diagnosis requi
 | Card callback values | confirmation-routing.js, seatalk.js, parser/card tests; preserve existing callback compatibility |
 | Authorization | confirmation-auth.js plus allowlist/session/access-control/login suites; inspect server call sites |
 | Sheet columns, row IDs, or service-account auth | google-sheets.js, google-service-account.js, integrations docs, and client tests; treat contract changes as breaking |
-| HTTP/SSE flow | server.js and public/app.js; current tests do not exercise server.js directly |
+| HTTP/SSE flow | server.js and public/app.js; use server-feedback.test.js VM route tests and dashboard-feedback.test.js; listener lifecycle remains untested |
 | Google login | google-login.test.js covers signed state across instances, error codes and safe logs, account choice, host matching, and login-page messages; HTTP route wiring still needs a local smoke check |
 | Environment names/defaults | .env.example, server.js reads, integrations docs; treat runtime-changing changes as breaking |
 
@@ -78,3 +86,10 @@ repository, `AUTH_SESSION_SECRET` set for the smoke process, and no Google crede
 that `GET /` redirects to `/login`, `GET /api/messages` returns 401, `GET /healthz` returns
 `{ "ok": true }`, a SeaTalk `event_verification` POST returns 200, `/login` returns 200, and
 `GET /auth/google` returns 404. Stop the server after the checks; do not perform Google login.
+
+
+Feedback fixture coverage runs with `node --test test/feedback-extractor.test.js` as part of
+`npm test`; no separate feedback evaluator CLI is added. Task extraction regression coverage
+still requires `npm run eval:extract -- --provider rules` after policy/extraction changes.
+Packaging/device tests use temporary fake configuration only, including the optional feedback
+credential group and shared provider retention. They never package the developer's credentials.

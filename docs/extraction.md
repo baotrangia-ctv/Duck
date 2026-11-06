@@ -56,7 +56,7 @@ with the policy. See [gotchas](gotchas.md) and add a conflict fixture before cha
 ## Dates and holidays
 
 - Runtime reference date uses Asia/Ho_Chi_Minh. The evaluator pins 2026-10-22 unless overridden.
-- Output is MM/DD/YYYY. Date-only times are discarded after selecting their calendar date.
+- Output and model JSON dates are MM/DD/YYYY; Vietnamese chat numeric input remains day-first (5/6/2026 means June 5). Date-only times are discarded after selecting their calendar date.
 - Explicit full dates are validated. A date without a year resolves to the nearest future
   occurrence. A bare day-of-month and an unqualified weekday also resolve strictly after the
   reference date; explicit relative words such as hôm qua keep their past date.

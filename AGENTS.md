@@ -3,7 +3,7 @@
 ## What this is
 
 Alpha Intel SeaTalk inbox is a dependency-free Node.js HTTP server for SeaTalk callbacks.
-It parses task requests from Vietnamese chat, prepares confirmation cards, and can write
+It runs separate Tasks Assignment and Feedback Collection bots. It parses Vietnamese chat, prepares confirmation cards, and can write
 confirmed tasks to Google Sheets. A static dashboard displays recent events and extraction
 state in real time. Dashboard and API access require a signed session for an account in the
 owner/viewer allowlist; SeaTalk webhook routes remain server-to-server.
@@ -32,9 +32,16 @@ server bind is 0.0.0.0:3030 and requires `SEATALK_SIGNING_SECRET`.
 
 | Path | Responsibility |
 |---|---|
-| server.js (~1,430 lines) | HTTP routes, orchestration, in-memory state |
-| src/task-extractor.js (~864 lines) | Prompt, date rules, hints, provider calls |
+| server.js | HTTP routes, orchestration, in-memory state |
+| src/task-extractor.js | Prompt, date rules, hints, provider calls |
 | src/seatalk.js | SeaTalk API client and message/card builders |
+| src/feedback-config.js | Optional feedback configuration and public-bind guard |
+| src/feedback-extractor.js | Rules and optional provider feedback classification |
+| src/feedback-flow.js | Sender-only feedback drafts, confirmation queue and write gates |
+| src/feedback-card.js, src/feedback-routing.js | Feedback card and separate fb: callback grammar |
+| src/feedback-sheets.js | Feedback A–I rows and Vietnam-local Created At |
+| src/sheets-client.js | Shared Sheets transport, access checks and write queue |
+| src/message-mentions.js | Verified leading mention stripping shared with reminders |
 | src/google-sheets.js | Google Sheets REST API, service-account auth, row reads/writes |
 | src/google-service-account.js | Service-account key loading, signed JWTs, cached access tokens |
 | src/allowlist.js | Reloadable owner/viewer allowlist with fail-closed behavior |
@@ -51,7 +58,7 @@ server bind is 0.0.0.0:3030 and requires `SEATALK_SIGNING_SECRET`.
 | test/ | node:test suites, extraction evaluator, fixtures |
 | docs/ | Agent entry points, architecture, flows, config, testing, gotchas |
 
-## Architecture in 10 lines
+## Architecture in 11 lines
 
 1. SeaTalk POSTs events to /callback (also /seatalk/callback and /webhook/seatalk).
 2. handleWebhook parses JSON, optionally checks the Signature header, and deduplicates events.
@@ -64,7 +71,8 @@ server bind is 0.0.0.0:3030 and requires `SEATALK_SIGNING_SECRET`.
    checks task identity, required fields, Sheet configuration, and service-account access.
 9. GoogleSheetsClient appends a TODO row; the PIC receives an interactive DM and can acknowledge it
    to set IN PROGRESS.
-10. Dashboard/API routes require an allowlisted session; snapshots and processing changes use
+10. Feedback callbacks use `/feedback/callback` (alias `/webhook/seatalk-feedback`) and their own app/signing secret. Feedback drafts never enter task routing; the dashboard filters bot-tagged records in two tabs.
+11. Dashboard/API routes require an allowlisted session; snapshots and processing changes use
     /api/stream SSE, while webhook routes stay public for SeaTalk callbacks.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.md).
@@ -91,7 +99,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
   minimal deployment profile, while optional overrides live in docs/integrations-and-config.md.
 - Keep rules/*.md, deterministic extraction code, EXTRACTION_PROMPT examples, fixtures, and
   tests aligned. Rule files are loaded when task-extractor.js is imported; restart the server.
-- Preserve the Google Sheet A–I contract, task button-value grammar, endpoint meanings, and
+- Preserve both Google Sheet A–I contracts (Tasks and Feedback), task button-value grammar, endpoint meanings, and
   authorization behavior unless deliberately making a breaking change.
 - Dashboard and API routes require a signed session and a current allowlist role. CORS headers
   are not sent; mutating dashboard requests validate Origin against Host.
@@ -111,7 +119,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
 - Use Conventional Commits 1.0.0: <type>(<scope>)!: <imperative, lowercase description>.
   Allowed types: feat, fix, docs, test, refactor, perf, style, build, ci, chore, revert.
 - Allowed scopes: extractor, deadline, priority, pic, prompt, seatalk, card, sheets,
-  sheet-update, thread, auth, routing, server, dashboard, config, eval, rules, deps.
+  sheet-update, thread, auth, routing, server, dashboard, config, eval, rules, deps, feedback.
 - Use ! and/or BREAKING CHANGE when changing A–I/ID/header contract, callback button grammar,
   runtime-changing env names/defaults, endpoint meaning/aliases, or task authorization.
 - Never push, amend, rebase, hard-reset, bypass hooks, clean user files, or change git config.
@@ -141,3 +149,5 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
 - [docs/gotchas.md](docs/gotchas.md) — source-verified traps and known mismatches.
 - [docs/git-workflow.md](docs/git-workflow.md) — full local commit policy.
 - [docs/codex-prompt-agent-docs.md](docs/codex-prompt-agent-docs.md) — source prompt used to request this documentation set.
+
+Feedback contracts and owner setup: [docs/feedback-config-handoff.md](docs/feedback-config-handoff.md). Optional feedback settings remain empty until its app and Sheet exist. The owner-only `/api/feedback/test-message` creates a dry-run record; `/api/feedback/google/status` is readable by both dashboard roles.
