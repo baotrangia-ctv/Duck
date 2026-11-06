@@ -1,3 +1,4 @@
+import { resolveEnvNames } from "./src/env-names.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -71,9 +72,10 @@ function loadEnvFile() {
 }
 
 loadEnvFile();
+const runtimeEnv = resolveEnvNames(process.env);
 const port = Number.parseInt(process.env.PORT || "3030", 10);
 const host = process.env.HOST || "0.0.0.0";
-const signingSecret = process.env.SEATALK_SIGNING_SECRET || "";
+const signingSecret = runtimeEnv.TASKS_SEATALK_SIGNING_SECRET || "";
 const authDisabled = process.env.AUTH_DISABLED === "true";
 if (authDisabled && !isLoopbackHost(host)) {
   console.error("AUTH_DISABLED=true is allowed only when HOST is 127.0.0.1, localhost, or ::1.");
@@ -86,21 +88,21 @@ if (authDisabled) {
   ].join("\n"));
 }
 if (!signingSecret) {
-  console.warn("WARNING: SEATALK_SIGNING_SECRET is empty; the SeaTalk webhook accepts unsigned requests.");
+  console.warn("WARNING: TASKS_SEATALK_SIGNING_SECRET is empty; the SeaTalk webhook accepts unsigned requests.");
   if (!isLoopbackHost(host)) {
-    console.error("SEATALK_SIGNING_SECRET is required when HOST is not loopback because auth does not protect the webhook.");
+    console.error("TASKS_SEATALK_SIGNING_SECRET is required when HOST is not loopback because auth does not protect the webhook.");
     process.exit(1);
   }
 }
 const seatalk = new SeaTalkClient({
-  appId: process.env.SEATALK_APP_ID || "",
-  appSecret: process.env.SEATALK_APP_SECRET || "",
-  accessToken: process.env.SEATALK_ACCESS_TOKEN || "",
+  appId: runtimeEnv.TASKS_SEATALK_APP_ID || "",
+  appSecret: runtimeEnv.TASKS_SEATALK_APP_SECRET || "",
+  accessToken: runtimeEnv.TASKS_SEATALK_ACCESS_TOKEN || "",
   baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io",
 });
 const chatflowUrl = process.env.CHATFLOW_API_URL || "";
 const chatflowToken = process.env.CHATFLOW_API_TOKEN || "";
-const googleSheetsWriteEnabled = String(process.env.GOOGLE_SHEETS_WRITE_ENABLED || "false").toLowerCase() === "true";
+const googleSheetsWriteEnabled = String(runtimeEnv.TASKS_GOOGLE_SHEETS_WRITE_ENABLED || "false").toLowerCase() === "true";
 const googleOAuthRedirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || `http://localhost:${port}/auth/google/callback`;
 const googleOAuthRedirectExplicit = Boolean(process.env.GOOGLE_OAUTH_REDIRECT_URI);
 const googleServiceAccountKeyPath = resolve(root, process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH || ".auth/google-service-account.json");
@@ -115,9 +117,9 @@ const taskExtractor = createTaskExtractor({
 });
 const googleTokenProvider = new GoogleServiceAccountTokenProvider({ keyPath: googleServiceAccountKeyPath });
 const googleSheets = new GoogleSheetsClient({
-  spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "",
-  sheetName: process.env.GOOGLE_SHEETS_SHEET_NAME || "Sheet1",
-  range: process.env.GOOGLE_SHEETS_RANGE || "A:I",
+  spreadsheetId: runtimeEnv.TASKS_GOOGLE_SHEETS_SPREADSHEET_ID || "",
+  sheetName: runtimeEnv.TASKS_GOOGLE_SHEETS_SHEET_NAME || "Sheet1",
+  range: runtimeEnv.TASKS_GOOGLE_SHEETS_RANGE || "A:I",
   tokenProvider: googleTokenProvider,
 });
 let feedbackConfig;
@@ -125,9 +127,11 @@ try {
   feedbackConfig = feedbackConfiguration({
     appId: process.env.FEEDBACK_SEATALK_APP_ID,
     appSecret: process.env.FEEDBACK_SEATALK_APP_SECRET,
+    accessToken: process.env.FEEDBACK_SEATALK_ACCESS_TOKEN,
     signingSecret: process.env.FEEDBACK_SEATALK_SIGNING_SECRET,
     spreadsheetId: process.env.FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID,
     sheetName: process.env.FEEDBACK_GOOGLE_SHEETS_SHEET_NAME,
+    range: process.env.FEEDBACK_GOOGLE_SHEETS_RANGE,
     writeEnabled: process.env.FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED,
     provider: process.env.FEEDBACK_EXTRACTOR,
   }, { loopback: isLoopbackHost(host) });
@@ -145,8 +149,8 @@ const tasksBot = {
 const feedbackBot = {
   id: "feedback", signingSecret: feedbackConfig.signingSecret, enabled: feedbackConfig.enabled,
   writeEnabled: feedbackConfig.writeEnabled,
-  seatalk: new SeaTalkClient({ appId: feedbackConfig.appId, appSecret: feedbackConfig.appSecret, baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io" }),
-  sheets: new FeedbackSheetsClient({ spreadsheetLabel: "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", spreadsheetId: feedbackConfig.spreadsheetId, sheetName: feedbackConfig.sheetName, tokenProvider: googleTokenProvider }),
+  seatalk: new SeaTalkClient({ appId: feedbackConfig.appId, appSecret: feedbackConfig.appSecret, accessToken: feedbackConfig.accessToken, baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io" }),
+  sheets: new FeedbackSheetsClient({ spreadsheetLabel: "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", spreadsheetId: feedbackConfig.spreadsheetId, sheetName: feedbackConfig.sheetName, range: feedbackConfig.range, tokenProvider: googleTokenProvider }),
   extractor: createFeedbackExtractor({
     provider: feedbackConfig.provider, chatflowUrl, chatflowToken,
     compassBaseUrl: process.env.COMPASS_BASE_URL || "https://compass.llm.shopee.io/compass-api/v1",
@@ -542,7 +546,7 @@ async function sendConfirmationCard(record, session, task, draft, { skipSend = f
       confirmation: {
         status: "not_configured",
         draftId: task.draftId,
-        error: "Chưa cấu hình SEATALK_APP_ID/SEATALK_APP_SECRET hoặc SEATALK_ACCESS_TOKEN để gửi card Confirm.",
+        error: "Chưa cấu hình TASKS_SEATALK_APP_ID/TASKS_SEATALK_APP_SECRET hoặc TASKS_SEATALK_ACCESS_TOKEN để gửi card Confirm.",
       },
     });
     return;
@@ -700,7 +704,7 @@ async function sendSheetUpdateCard(record, pending) {
 
 async function processSheetTaskUpdateById(record, taskId, intent = null) {
   if (!googleSheetsWriteEnabled) {
-    updateProcessing(record, { sheet: { status: "paused", error: "GOOGLE_SHEETS_WRITE_ENABLED đang là false." } });
+    updateProcessing(record, { sheet: { status: "paused", error: "TASKS_GOOGLE_SHEETS_WRITE_ENABLED đang là false." } });
     await sendSheetUpdateText(record, "Hệ thống đang tắt cập nhật Google Sheet.");
     return;
   }
@@ -1203,8 +1207,8 @@ async function confirmTaskInternal(value, clickRecord, pending, session, task) {
     return { handled: true, missing };
   }
   if (!googleSheetsWriteEnabled) {
-    updateProcessing(record, { sheet: { status: "paused", error: "GOOGLE_SHEETS_WRITE_ENABLED đang là false." }, confirmation: { status: "blocked" } });
-    await sendConfirmationResult(session, "Đã nhận Confirm nhưng hệ thống đang tắt ghi Google Sheet (GOOGLE_SHEETS_WRITE_ENABLED=false).");
+    updateProcessing(record, { sheet: { status: "paused", error: "TASKS_GOOGLE_SHEETS_WRITE_ENABLED đang là false." }, confirmation: { status: "blocked" } });
+    await sendConfirmationResult(session, "Đã nhận Confirm nhưng hệ thống đang tắt ghi Google Sheet (TASKS_GOOGLE_SHEETS_WRITE_ENABLED=false).");
     return { handled: true, blocked: true };
   }
   if (!googleSheets.isConfigured()) {

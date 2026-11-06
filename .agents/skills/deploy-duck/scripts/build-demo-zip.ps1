@@ -14,17 +14,21 @@ $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'
 if (-not $ConfigRoot) { $ConfigRoot = $repoRoot }
 $ConfigRoot = [System.IO.Path]::GetFullPath($ConfigRoot)
 $keys = @(
-  'FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR',
-  'PORT', 'HOST', 'SEATALK_SIGNING_SECRET', 'SEATALK_APP_ID', 'SEATALK_APP_SECRET',
-  'SEATALK_ACCESS_TOKEN', 'SEATALK_API_BASE_URL', 'TASK_EXTRACTOR', 'HOLIDAY_DATES',
+  'FEEDBACK_SEATALK_ACCESS_TOKEN', 'FEEDBACK_GOOGLE_SHEETS_RANGE', 'FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR',
+  'PORT', 'HOST', 'TASKS_SEATALK_SIGNING_SECRET', 'TASKS_SEATALK_APP_ID', 'TASKS_SEATALK_APP_SECRET',
+  'TASKS_SEATALK_ACCESS_TOKEN', 'SEATALK_API_BASE_URL', 'TASK_EXTRACTOR', 'HOLIDAY_DATES',
   'CHATFLOW_API_URL', 'CHATFLOW_API_TOKEN', 'COMPASS_BASE_URL', 'COMPASS_API_KEY', 'COMPASS_MODEL',
-  'GOOGLE_SHEETS_SPREADSHEET_ID', 'GOOGLE_SHEETS_SHEET_NAME', 'GOOGLE_SHEETS_RANGE',
-  'GOOGLE_SHEETS_WRITE_ENABLED', 'GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'GOOGLE_OAUTH_CLIENT_ID',
+  'TASKS_GOOGLE_SHEETS_SPREADSHEET_ID', 'TASKS_GOOGLE_SHEETS_SHEET_NAME', 'TASKS_GOOGLE_SHEETS_RANGE',
+  'TASKS_GOOGLE_SHEETS_WRITE_ENABLED', 'GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'GOOGLE_OAUTH_CLIENT_ID',
   'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'AUTH_ALLOWLIST_PATH',
   'AUTH_SESSION_SECRET', 'AUTH_SESSION_TTL_DAYS', 'AUTH_DISABLED'
 )
+$resolverPath = Join-Path $repoRoot 'src/env-names.js'
+$legacyKeys = (& node $resolverPath --legacy-names | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0) { throw 'Cannot load environment name resolver.' }
+$inputKeys = @($keys) + @($legacyKeys)
 $values = [ordered]@{}
-foreach ($key in $keys) { $values[$key] = [Environment]::GetEnvironmentVariable($key) }
+foreach ($key in $inputKeys) { $values[$key] = [Environment]::GetEnvironmentVariable($key) }
 $unknown = @()
 $envLines = @()
 $envPath = Join-Path $ConfigRoot '.env'
@@ -33,31 +37,46 @@ foreach ($line in $envLines) {
   $match = [regex]::Match($line, '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$')
   if (-not $match.Success) { continue }
   $name = $match.Groups[1].Value
-  if ($keys -notcontains $name) { $unknown += $name; continue }
+  if ($inputKeys -notcontains $name) { $unknown += $name; continue }
   if (-not $values[$name]) { $values[$name] = [regex]::Replace($match.Groups[2].Value, '^[''"]|[''"]$', '') }
 }
-foreach ($key in $keys) {
+foreach ($key in $inputKeys) {
   if ($values[$key] -match '[\r\n]') { throw ('Multiline configuration is unsupported: ' + $key) }
 }
-foreach ($key in @('SEATALK_SIGNING_SECRET', 'GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_SHEETS_SPREADSHEET_ID')) {
+$resolvedJson = ($values | ConvertTo-Json -Compress) | & node $resolverPath
+if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve environment names.' }
+$resolved = $resolvedJson | ConvertFrom-Json
+foreach ($warning in $resolved.warnings) { [Console]::Error.WriteLine($warning) }
+$values = [ordered]@{}
+foreach ($property in $resolved.values.PSObject.Properties) { $values[$property.Name] = $property.Value }
+$resolvedJson = $null
+$resolved = $null
+foreach ($key in @('TASKS_SEATALK_SIGNING_SECRET', 'GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'TASKS_GOOGLE_SHEETS_SPREADSHEET_ID')) {
   if ([string]::IsNullOrWhiteSpace($values[$key])) { throw ('Missing required configuration: ' + $key) }
 }
 if ($values['AUTH_DISABLED'] -eq 'true') { throw 'AUTH_DISABLED=true cannot be packaged for public deployment.' }
-if ($values['SEATALK_APP_ID'] -and $values['SEATALK_APP_SECRET']) {
-  $values.Remove('SEATALK_ACCESS_TOKEN')
+if ($values['TASKS_SEATALK_APP_ID'] -and $values['TASKS_SEATALK_APP_SECRET']) {
+  $values.Remove('TASKS_SEATALK_ACCESS_TOKEN')
   $seaTalkMode = 'app_credentials'
-} elseif ($values['SEATALK_ACCESS_TOKEN']) {
-  $values.Remove('SEATALK_APP_ID')
-  $values.Remove('SEATALK_APP_SECRET')
+} elseif ($values['TASKS_SEATALK_ACCESS_TOKEN']) {
+  $values.Remove('TASKS_SEATALK_APP_ID')
+  $values.Remove('TASKS_SEATALK_APP_SECRET')
   $seaTalkMode = 'preissued_token'
 } else { throw 'SeaTalk requires App ID/Secret or a pre-issued access token.' }
 
-$feedbackKeys = @('FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR')
+$feedbackKeys = @('FEEDBACK_SEATALK_ACCESS_TOKEN', 'FEEDBACK_GOOGLE_SHEETS_RANGE', 'FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID', 'FEEDBACK_GOOGLE_SHEETS_SHEET_NAME', 'FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED', 'FEEDBACK_EXTRACTOR')
 $feedbackSelected = @($feedbackKeys | Where-Object { $values[$_] }).Count -gt 0
 if ($feedbackSelected) {
-  foreach ($key in @('FEEDBACK_SEATALK_APP_ID', 'FEEDBACK_SEATALK_APP_SECRET', 'FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID')) {
+  foreach ($key in @('FEEDBACK_SEATALK_SIGNING_SECRET', 'FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID')) {
     if ([string]::IsNullOrWhiteSpace($values[$key])) { throw ('Missing optional feedback group configuration: ' + $key) }
   }
+  if ($values['FEEDBACK_SEATALK_APP_ID'] -and $values['FEEDBACK_SEATALK_APP_SECRET']) {
+    $values.Remove('FEEDBACK_SEATALK_ACCESS_TOKEN')
+  } elseif ($values['FEEDBACK_SEATALK_ACCESS_TOKEN']) {
+    $values.Remove('FEEDBACK_SEATALK_APP_ID')
+    $values.Remove('FEEDBACK_SEATALK_APP_SECRET')
+  } else { throw 'Missing optional feedback group configuration: FEEDBACK_SEATALK_APP_ID + FEEDBACK_SEATALK_APP_SECRET (or FEEDBACK_SEATALK_ACCESS_TOKEN)' }
+  if (-not $values['FEEDBACK_GOOGLE_SHEETS_RANGE']) { $values['FEEDBACK_GOOGLE_SHEETS_RANGE'] = 'A:I' }
   if (-not $values['FEEDBACK_EXTRACTOR']) { $values['FEEDBACK_EXTRACTOR'] = 'rules' }
   if ($values['FEEDBACK_EXTRACTOR'] -notin @('rules', 'chatflow', 'compass', 'auto')) { throw 'Unsupported FEEDBACK_EXTRACTOR.' }
 }
@@ -107,9 +126,9 @@ $values['TASK_EXTRACTOR'] = $Extractor
 $values['GOOGLE_OAUTH_REDIRECT_URI'] = $origin.GetLeftPart([System.UriPartial]::Authority) + '/auth/google/callback'
 $values['AUTH_ALLOWLIST_PATH'] = '.auth/allowlist.json'
 $values['GOOGLE_SERVICE_ACCOUNT_KEY_PATH'] = '.auth/google-service-account.json'
-if (-not $values['GOOGLE_SHEETS_SHEET_NAME']) { $values['GOOGLE_SHEETS_SHEET_NAME'] = 'Sheet1' }
-if (-not $values['GOOGLE_SHEETS_RANGE']) { $values['GOOGLE_SHEETS_RANGE'] = 'A:I' }
-if (-not $values['GOOGLE_SHEETS_WRITE_ENABLED']) { $values['GOOGLE_SHEETS_WRITE_ENABLED'] = 'false' }
+if (-not $values['TASKS_GOOGLE_SHEETS_SHEET_NAME']) { $values['TASKS_GOOGLE_SHEETS_SHEET_NAME'] = 'Sheet1' }
+if (-not $values['TASKS_GOOGLE_SHEETS_RANGE']) { $values['TASKS_GOOGLE_SHEETS_RANGE'] = 'A:I' }
+if (-not $values['TASKS_GOOGLE_SHEETS_WRITE_ENABLED']) { $values['TASKS_GOOGLE_SHEETS_WRITE_ENABLED'] = 'false' }
 $sessionPath = Join-Path $ConfigRoot '.auth/session-secret'
 $includeSessionFile = -not $values['AUTH_SESSION_SECRET'] -and (Test-Path -LiteralPath $sessionPath -PathType Leaf)
 $sessionContinuity = 'new_secret_on_startup'

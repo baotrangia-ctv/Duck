@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
+import { LEGACY_ENV_NAMES } from "../src/env-names.js";
+
 const windows = process.platform === "win32";
 const script = resolve(".agents/skills/deploy-duck/scripts/build-demo-zip.ps1");
-const runtimeKeys = [...readFileSync("server.js", "utf8").matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g)].map((match) => match[1]);
+const runtimeKeys = [...readFileSync("server.js", "utf8").matchAll(/(?:process\.env|runtimeEnv)\.([A-Z_][A-Z0-9_]*)/g)].map((match) => match[1]);
 
 function cleanup(root) {
   const target = resolve(root);
@@ -28,9 +30,9 @@ function fixture() {
   writeFileSync(join(root, ".auth/session-secret"), "offline-persisted-session-secret");
   writeFileSync(join(root, ".auth/unrelated-key.json"), "must-not-ship");
   const lines = [
-    "SEATALK_SIGNING_SECRET=offline-signing-secret", "SEATALK_APP_ID=offline-app-id", "SEATALK_APP_SECRET=offline-app-secret",
-    "SEATALK_ACCESS_TOKEN=offline-stale-token", "GOOGLE_OAUTH_CLIENT_ID=offline-client", "GOOGLE_OAUTH_CLIENT_SECRET=offline-oauth-secret",
-    "GOOGLE_SHEETS_SPREADSHEET_ID=offline-sheet", "GOOGLE_SHEETS_WRITE_ENABLED=false", "GOOGLE_SHEETS_SHEET_NAME=Tasks",
+    "TASKS_SEATALK_SIGNING_SECRET=offline-signing-secret", "TASKS_SEATALK_APP_ID=offline-app-id", "TASKS_SEATALK_APP_SECRET=offline-app-secret",
+    "TASKS_SEATALK_ACCESS_TOKEN=offline-stale-token", "GOOGLE_OAUTH_CLIENT_ID=offline-client", "GOOGLE_OAUTH_CLIENT_SECRET=offline-oauth-secret",
+    "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID=offline-sheet", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED=false", "TASKS_GOOGLE_SHEETS_SHEET_NAME=Tasks",
     "GOOGLE_SERVICE_ACCOUNT_KEY_PATH=credentials/sheets.json", "AUTH_ALLOWLIST_PATH=credentials/access.json",
     "CHATFLOW_API_URL=https://example.invalid/extract", "CHATFLOW_API_TOKEN=offline-chatflow-secret",
     "COMPASS_API_KEY=offline-compass-secret", "GOOGLE_OAUTH_TOKEN_PATH=retired-token-path",
@@ -42,9 +44,11 @@ function fixture() {
   const fixtureScript = join(repo, ".agents/skills/deploy-duck/scripts/build-demo-zip.ps1");
   mkdirSync(dirname(fixtureScript), { recursive: true });
   writeFileSync(fixtureScript, readFileSync(script));
+  mkdirSync(join(repo, "src"), { recursive: true });
+  writeFileSync(join(repo, "src/env-names.js"), readFileSync("src/env-names.js"));
   for (const path of ["server.js", "package.json", "src/fixture.js", "rules/fixture.md", "public/index.html"]) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
-    writeFileSync(join(repo, path), "offline source fixture\n");
+    writeFileSync(join(repo, path), path === "package.json" ? '{"type":"module"}\n' : "offline source fixture\n");
   }
   const git = (args) => {
     const result = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
@@ -58,7 +62,7 @@ function fixture() {
 
 function build(context, extra = []) {
   const env = { ...process.env };
-  for (const key of runtimeKeys) delete env[key];
+  for (const key of [...runtimeKeys, ...Object.keys(LEGACY_ENV_NAMES)]) delete env[key];
   return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", context.script,
     ...(extra.includes("-Extractor") ? [] : ["-Extractor", "rules"]), "-ConfigRoot", context.root, "-OutputZip", context.zip, ...extra], { encoding: "utf8", env });
 }
@@ -91,16 +95,16 @@ test("deployment ZIP carries all selected integration inputs, portable auth file
     assert.ok(archive.entries.includes("server.js"));
     assert.deepEqual(archive.entries.filter((path) => path.startsWith(".auth/")).sort(), [".auth/allowlist.json", ".auth/google-service-account.json", ".auth/session-secret"]);
     assert.ok(!archive.entries.some((path) => /(^|\/)(?:test|docs|node_modules|\.git|\.oauth)\//.test(path)));
-    assert.match(archive.env, /SEATALK_APP_SECRET=offline-app-secret/);
+    assert.match(archive.env, /TASKS_SEATALK_APP_SECRET=offline-app-secret/);
     assert.match(archive.env, /GOOGLE_OAUTH_CLIENT_SECRET=offline-oauth-secret/);
-    assert.match(archive.env, /GOOGLE_SHEETS_SPREADSHEET_ID=offline-sheet/);
-    assert.match(archive.env, /GOOGLE_SHEETS_WRITE_ENABLED=false/);
+    assert.match(archive.env, /TASKS_GOOGLE_SHEETS_SPREADSHEET_ID=offline-sheet/);
+    assert.match(archive.env, /TASKS_GOOGLE_SHEETS_WRITE_ENABLED=false/);
     assert.match(archive.env, /HOST=0\.0\.0\.0/);
     assert.match(archive.env, /PORT=3000/);
     assert.match(archive.env, /AUTH_DISABLED=false/);
     assert.match(archive.env, /GOOGLE_OAUTH_REDIRECT_URI=https:\/\/craftland-duck\.demo\.ved\.com\.vn\/auth\/google\/callback/);
     assert.match(archive.env, /GOOGLE_SERVICE_ACCOUNT_KEY_PATH=\.auth\/google-service-account.json/);
-    assert.doesNotMatch(archive.env, /SEATALK_ACCESS_TOKEN|CHATFLOW_|COMPASS_|GOOGLE_OAUTH_TOKEN_PATH|credentials\//);
+    assert.doesNotMatch(archive.env, /TASKS_SEATALK_ACCESS_TOKEN|CHATFLOW_|COMPASS_|GOOGLE_OAUTH_TOKEN_PATH|credentials\//);
     assert.equal(readFileSync(join(context.root, ".env"), "utf8"), original);
   } finally { cleanup(context.root); }
 });
@@ -142,7 +146,7 @@ test("minimal environment example uses only supported variables and includes the
   const example = readFileSync(".env.example", "utf8");
   const names = [...example.matchAll(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)=/gm)].map((match) => match[1]);
   assert.ok(names.every((name) => runtimeKeys.includes(name)));
-  assert.deepEqual(names.sort(), ["SEATALK_APP_ID", "SEATALK_APP_SECRET", "SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "GOOGLE_SHEETS_SPREADSHEET_ID", "GOOGLE_SHEETS_SHEET_NAME", "GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR"].sort());
+  assert.deepEqual(names.sort(), ["TASKS_SEATALK_APP_ID", "TASKS_SEATALK_APP_SECRET", "TASKS_SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID", "TASKS_GOOGLE_SHEETS_SHEET_NAME", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE"].sort());
   assert.match(example, /^TASK_EXTRACTOR=rules$/m);
   const inventorySection = readFileSync("docs/integrations-and-config.md", "utf8").split("## Environment maintenance")[0];
   const inventory = [...inventorySection.matchAll(/^\| [^|]+ \| ([A-Z_][A-Z0-9_]*) \|/gm)].map((match) => match[1]);
@@ -168,6 +172,60 @@ test("feedback packaging validates the optional group and retains selected provi
         assert.match(archive.env, /TASK_EXTRACTOR=rules/);
       }
       assert.doesNotMatch(result.stdout + result.stderr, /feedback-secret|feedback-signing/);
+    } finally { cleanup(context.root); }
+  }
+});
+
+
+test("packaging accepts new-only, legacy-only and mixed names and emits only new names", { skip: !windows }, () => {
+  for (const mode of ["new", "legacy", "mixed"]) {
+    const context = fixture();
+    try {
+      const path = join(context.root, ".env");
+      let content = readFileSync(path, "utf8");
+      if (mode === "legacy") {
+        for (const [legacy, name] of Object.entries(LEGACY_ENV_NAMES)) content = content.replaceAll(name + "=", legacy + "=");
+      }
+      if (mode === "mixed") content += "SEATALK_APP_SECRET=unused-private-secret\nGOOGLE_SHEETS_RANGE=A:I\n";
+      writeFileSync(path, content);
+      const result = build(context);
+      assert.equal(result.status, 0, result.stderr);
+      const archive = inspect(context.zip);
+      assert.match(archive.env, /^TASKS_SEATALK_APP_SECRET=offline-app-secret$/m);
+      assert.match(archive.env, /^TASKS_GOOGLE_SHEETS_RANGE=A:I$/m);
+      for (const legacy of Object.keys(LEGACY_ENV_NAMES)) assert.doesNotMatch(archive.env, new RegExp(`^${legacy}=`, "m"));
+      assert.doesNotMatch(result.stdout + result.stderr, /unused-private-secret|offline-app-secret/);
+      assert.equal((result.stderr.match(/Legacy environment names:/g) || []).length, mode === "new" ? 0 : 1);
+      assert.equal(readFileSync(path, "utf8"), content);
+    } finally { cleanup(context.root); }
+  }
+});
+
+test("packaging supports independent tokens and feedback range, and rejects partial bot groups", { skip: !windows }, () => {
+  for (const mode of ["tokens", "partial-tasks", "partial-feedback", "empty-new"]) {
+    const context = fixture();
+    try {
+      const path = join(context.root, ".env");
+      let content = readFileSync(path, "utf8");
+      if (mode === "tokens" || mode === "partial-tasks") content = content.replace(/^TASKS_SEATALK_APP_SECRET=.*\n/m, "");
+      if (mode === "partial-tasks") content = content.replace(/^TASKS_SEATALK_ACCESS_TOKEN=.*\n/m, "");
+      if (mode === "empty-new") content = content.replace(/^TASKS_SEATALK_SIGNING_SECRET=.*\n/m, "TASKS_SEATALK_SIGNING_SECRET=\nSEATALK_SIGNING_SECRET=unused-signing\n");
+      if (mode === "tokens") content += "FEEDBACK_SEATALK_ACCESS_TOKEN=feedback-token\nFEEDBACK_SEATALK_SIGNING_SECRET=feedback-signing\nFEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID=feedback-sheet\nFEEDBACK_GOOGLE_SHEETS_RANGE=Feedback!A:I\n";
+      if (mode === "partial-feedback") content += "FEEDBACK_GOOGLE_SHEETS_RANGE=A:I\n";
+      writeFileSync(path, content);
+      const result = build(context);
+      if (mode === "tokens") {
+        assert.equal(result.status, 0, result.stderr);
+        const archive = inspect(context.zip);
+        assert.match(archive.env, /^TASKS_SEATALK_ACCESS_TOKEN=offline-stale-token$/m);
+        assert.match(archive.env, /^FEEDBACK_SEATALK_ACCESS_TOKEN=feedback-token$/m);
+        assert.match(archive.env, /^FEEDBACK_GOOGLE_SHEETS_RANGE=Feedback!A:I$/m);
+        assert.doesNotMatch(archive.env, /^(TASKS|FEEDBACK)_SEATALK_APP_(ID|SECRET)=/m);
+      } else {
+        assert.notEqual(result.status, 0);
+        assert.equal(existsSync(context.zip), false);
+      }
+      assert.doesNotMatch(result.stdout + result.stderr, /offline-stale-token|feedback-token|feedback-signing|unused-signing/);
     } finally { cleanup(context.root); }
   }
 });

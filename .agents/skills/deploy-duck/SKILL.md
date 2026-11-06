@@ -76,4 +76,8 @@ Do not broaden Service Scope to the whole company, change signing secrets, disab
 
 ## Optional Feedback Collection
 
-Keep the FEEDBACK_* group empty until the separate app and Sheet exist. Selecting any feedback setting requires FEEDBACK_SEATALK_APP_ID, FEEDBACK_SEATALK_APP_SECRET, FEEDBACK_SEATALK_SIGNING_SECRET and FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID together. The packager includes the optional tab, write flag and extractor, preserving shared provider credentials needed by either bot. Share the feedback Sheet with the same service account as Editor; use `/feedback/callback` and validate `/api/feedback/google/status` after deployment.
+Keep the FEEDBACK_* group empty until the separate app and Sheet exist. Selecting any feedback setting requires FEEDBACK_SEATALK_SIGNING_SECRET and FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID plus FEEDBACK_SEATALK_APP_ID/APP_SECRET or FEEDBACK_SEATALK_ACCESS_TOKEN together. The packager includes the optional tab, FEEDBACK_GOOGLE_SHEETS_RANGE (default A:I), write flag and extractor, preserving shared provider credentials needed by either bot. Share the feedback Sheet with the same service account as Editor; use `/feedback/callback` and validate `/api/feedback/google/status` after deployment.
+
+## Bot-prefixed settings
+
+Tasks use `TASKS_SEATALK_*` and `TASKS_GOOGLE_SHEETS_*`; Feedback uses `FEEDBACK_SEATALK_*` and `FEEDBACK_GOOGLE_SHEETS_*`. `TASK_EXTRACTOR` is unchanged. `SEATALK_API_BASE_URL`, providers, Google service-account and dashboard auth settings remain shared. The packager and setup helper use `src/env-names.js`: new names win, legacy-only Tasks names produce one names-only warning, and ZIP configuration always emits new names. See the [migration table](../../../docs/integrations-and-config.md#legacy-names). Never rewrite the owner’s `.env` as part of code maintenance.

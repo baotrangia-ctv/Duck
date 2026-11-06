@@ -14,10 +14,10 @@ Ordered roughly by blast radius.
 ## SeaTalk webhook stays public
 
 - **What:** Dashboard authentication does not protect `/callback`, `/seatalk/callback`, or
-  `/webhook/seatalk`. An empty `SEATALK_SIGNING_SECRET` accepts unsigned requests.
+  `/webhook/seatalk`. An empty `TASKS_SEATALK_SIGNING_SECRET` accepts unsigned requests.
 - **Why:** SeaTalk is server-to-server and does not send a browser session cookie.
 - **Where:** server.js startup safety and handleWebhook/signaturesMatch.
-- **Do:** Set `SEATALK_SIGNING_SECRET` before binding to a non-loopback host. The server refuses
+- **Do:** Set `TASKS_SEATALK_SIGNING_SECRET` before binding to a non-loopback host. The server refuses
   non-loopback startup when the secret is empty. `AUTH_DISABLED=true` is loopback-only too.
 
 ## Diagnosing missing SeaTalk events
@@ -251,3 +251,5 @@ Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and form
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
 
 Feedback drafts expire after 24 hours; written drafts remain for 10 minutes so repeated confirmations redraw without appending. Message/click activity prunes expired entries and releases record/payload references; no background timer is used. In-flight clicks/writes finish before pruning.
+
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

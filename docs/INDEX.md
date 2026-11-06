@@ -19,7 +19,7 @@
 | [architecture.md](architecture.md) | Dependency direction, process state, and race guards | Changing server orchestration or state |
 | [flows.md](flows.md) | End-to-end behavior and callback values | Changing a user-facing flow |
 | [extraction.md](extraction.md) | Provider selection, precedence, dates, and fixtures | Changing task extraction |
-| [integrations-and-config.md](integrations-and-config.md) | Environment, endpoints, SeaTalk and Google contracts | Changing configuration or integrations |
+| [integrations-and-config.md](integrations-and-config.md) | Per-bot environment inventory, legacy migration table, endpoints, SeaTalk and Google contracts | Changing configuration or integrations |
 | [testing.md](testing.md) | Test commands, suites, fakes, and coverage gaps | Before and after code changes |
 | [gotchas.md](gotchas.md) | High-impact traps and known source/spec mismatches | Before implementation or deployment |
 | [git-workflow.md](git-workflow.md) | Binding branch, commit, and pre-commit rules | Before every commit |
@@ -44,6 +44,8 @@
 | [../src/feedback-extractor.js](../src/feedback-extractor.js) | Rules and optional provider feedback classifier | createFeedbackExtractor | Changing feedback fields |
 | [../src/feedback-card.js](../src/feedback-card.js), [feedback-routing.js](../src/feedback-routing.js) | Feedback cards and fb: grammar | buildFeedbackCard, parseFeedbackButtonValue | Changing feedback buttons |
 | [../src/feedback-sheets.js](../src/feedback-sheets.js), [sheets-client.js](../src/sheets-client.js) | Feedback rows and shared Sheet transport/queue | FeedbackSheetsClient, SheetsClient | Changing Sheet behavior |
+| [../src/env-names.js](../src/env-names.js) | Bot-prefixed configuration and legacy migration | resolveEnvNames | Changing runtime or deployment environment names |
+| [../src/sheet-text.js](../src/sheet-text.js) | USER_ENTERED literal text protection | literalSheetText | Changing Sheet row builders |
 | [../src/google-sheets.js](../src/google-sheets.js) | Google Sheets REST calls and row conversion/search | GoogleSheetsClient, buildTaskRow | Changing Sheets |
 | [../src/google-service-account.js](../src/google-service-account.js) | Service-account key loading and cached signed-token requests | GoogleServiceAccountTokenProvider | Changing Sheets credentials |
 | [../src/allowlist.js](../src/allowlist.js) | Reloadable owner/viewer allowlist | createAllowlist | Changing dashboard access |

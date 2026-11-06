@@ -9,10 +9,10 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 |---|---|---|---|---|
 | Server | PORT | 3030 | No | server.js listen port |
 | Server | HOST | 0.0.0.0 | No | Bind address |
-| SeaTalk | SEATALK_SIGNING_SECRET | empty | Required off loopback | Enables callback Signature validation; empty accepts unsigned webhooks |
-| SeaTalk | SEATALK_APP_ID | empty | With app secret, unless access token supplied | SeaTalk app credentials |
-| SeaTalk | SEATALK_APP_SECRET | empty | With app ID, unless access token supplied | Requests app access token |
-| SeaTalk | SEATALK_ACCESS_TOKEN | empty | Alternative credential | Pre-issued token; avoids app-token request |
+| SeaTalk | TASKS_SEATALK_SIGNING_SECRET | empty | Required off loopback | Enables callback Signature validation; empty accepts unsigned webhooks |
+| SeaTalk | TASKS_SEATALK_APP_ID | empty | With app secret, unless access token supplied | SeaTalk app credentials |
+| SeaTalk | TASKS_SEATALK_APP_SECRET | empty | With app ID, unless access token supplied | Requests app access token |
+| SeaTalk | TASKS_SEATALK_ACCESS_TOKEN | empty | Alternative credential | Pre-issued token; avoids app-token request |
 | SeaTalk | SEATALK_API_BASE_URL | https://openapi.seatalk.io | No | SeaTalkClient base URL |
 | Chatflow | CHATFLOW_API_URL | empty | For Chatflow | First auto provider when paired with token |
 | Chatflow | CHATFLOW_API_TOKEN | empty | For Chatflow | Bearer token for extraction request |
@@ -21,22 +21,24 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Compass | COMPASS_BASE_URL | https://compass.llm.shopee.io/compass-api/v1 | For Compass | Base URL; code appends /chat/completions |
 | Compass | COMPASS_API_KEY | empty | For Compass | Bearer token |
 | Compass | COMPASS_MODEL | compass-max | No | Model passed to Compass |
-| Google | GOOGLE_SHEETS_SPREADSHEET_ID | empty | For Sheets | Spreadsheet ID or full spreadsheet URL |
-| Google | GOOGLE_SHEETS_SHEET_NAME | Sheet1 | No | Tab name used for reads and writes |
-| Google | GOOGLE_SHEETS_RANGE | A:I | No | Nine-column write range |
+| Google | TASKS_GOOGLE_SHEETS_SPREADSHEET_ID | empty | For Sheets | Spreadsheet ID or full spreadsheet URL |
+| Google | TASKS_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | No | Tab name used for reads and writes |
+| Google | TASKS_GOOGLE_SHEETS_RANGE | A:I | No | Nine-column write range |
 | Google | GOOGLE_SERVICE_ACCOUNT_KEY_PATH | .auth/google-service-account.json | For Sheets | Resolved relative to repo root; service-account JSON key |
 | Google | GOOGLE_OAUTH_CLIENT_ID | empty | For login | Google web OAuth client ID |
 | Google | GOOGLE_OAUTH_CLIENT_SECRET | empty | For login | Google web OAuth client secret |
 | Google | GOOGLE_OAUTH_REDIRECT_URI | http://localhost:3030/auth/google/callback; code uses current PORT when unset | For login | Must match provider redirect configuration |
-| Google | GOOGLE_SHEETS_WRITE_ENABLED | false | To write | Only the case-insensitive string true enables writes |
+| Google | TASKS_GOOGLE_SHEETS_WRITE_ENABLED | false | To write | Only the case-insensitive string true enables writes |
 | Auth | AUTH_ALLOWLIST_PATH | .auth/allowlist.json | For dashboard access | Resolved relative to repo root; owner/viewer email lists |
 | Auth | AUTH_SESSION_SECRET | unset | No | HMAC key; if unset, a random key is persisted at .auth/session-secret |
 | Auth | AUTH_SESSION_TTL_DAYS | 30 | No | Sliding session lifetime |
 | Auth | AUTH_DISABLED | false | No | Only exact `true` disables auth; loopback HOST required |
 | Feedback | FEEDBACK_SEATALK_APP_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_SEATALK_APP_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_SEATALK_ACCESS_TOKEN | empty | Alternative to app ID/secret | Pre-issued token for Feedback only |
 | Feedback | FEEDBACK_SEATALK_SIGNING_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
+| Feedback | FEEDBACK_GOOGLE_SHEETS_RANGE | A:I | No | Feedback nine-column write range |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | false | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_EXTRACTOR | rules | Optional group | Separate feedback app/Sheet; shared service account |
@@ -74,7 +76,7 @@ delete it after upload. An uploaded archive must never be a public download arti
 ## HTTP endpoints
 
 Dashboard and API routes require a signed session for an account in the current allowlist.
-SeaTalk callback signatures are checked only when SEATALK_SIGNING_SECRET is configured; webhook
+SeaTalk callback signatures are checked only when TASKS_SEATALK_SIGNING_SECRET is configured; webhook
 routes remain public and do not use session cookies. Responses send no CORS headers. Mutating
 non-webhook requests with an Origin header must match the Host header. OPTIONS returns 204 with
 no CORS headers.
@@ -141,7 +143,7 @@ limited by the app's Service Scope. Permission to look up a PIC does not itself 
 
 Reminder cards use the additive callback `task:done:<sheetTaskId>`; existing callback values
 remain valid. Any sender may request reminders; only the current Sheet PIC email may click DONE.
-Reminder reads do not require `GOOGLE_SHEETS_WRITE_ENABLED`, but DONE writes do.
+Reminder reads do not require `TASKS_GOOGLE_SHEETS_WRITE_ENABLED`, but DONE writes do.
 Each task gets a separate private card; one summary goes back to the source chat/thread.
 
 The README claims group chats cannot accept interactive_message and describes a DM card plus
@@ -191,7 +193,7 @@ private and out of Git. The service-account `client_email` must be shared on the
 with Editor access. `/api/google/status` checks access with a lightweight spreadsheet metadata
 request and caches the result for 60 seconds. A 403 returns a share instruction; a 404 asks the
 operator to check the spreadsheet ID and sharing. Writes remain disabled unless
-GOOGLE_SHEETS_WRITE_ENABLED=true. The GOOGLE_OAUTH_* variables below are used only for dashboard login.
+TASKS_GOOGLE_SHEETS_WRITE_ENABLED=true. The GOOGLE_OAUTH_* variables below are used only for dashboard login.
 
 ## Dashboard login
 
@@ -232,7 +234,7 @@ The `Google login:` log line has the error code and safe provider detail.
 `127.0.0.1`, `localhost`, or `::1`. If AUTH_SESSION_SECRET is unset, the server writes a random
 32-byte key to `.auth/session-secret` with mode 0600 so cookies remain valid after restarts.
 
-Feedback is disabled with incomplete app/Sheet configuration. When any FEEDBACK_* value is selected for packaging, supply all four app ID, app secret, signing secret and spreadsheet ID fields. Public runtime refuses an enabled feedback bot without its signing secret.
+Feedback is disabled with incomplete app/Sheet configuration. When any FEEDBACK_* value is selected for packaging, supply a signing secret and spreadsheet ID plus app ID/secret or a Feedback pre-issued token. Public runtime refuses an enabled feedback bot without its signing secret.
 
 
 ## Feedback Sheet and configuration
@@ -242,10 +244,10 @@ provider is shared; dashboard Google OAuth credentials do not authorize Sheet wr
 `FEEDBACK_EXTRACTOR=rules` is the default; `chatflow`, `compass` and `auto` use the existing
 CHATFLOW_* / COMPASS_* settings. Unavailable providers or malformed output fall back to rules.
 All feedback example values are commented and empty. The sheet name defaults to Sheet1 and
-writes default to false. App ID, app secret and spreadsheet ID enable the runtime feature;
+writes default to false. A spreadsheet ID plus app ID/secret or a pre-issued token enables the runtime feature;
 public binding additionally requires its signing secret. Incomplete configuration disables
 only feedback and logs a configuration-incomplete line. Packaging is stricter: selecting
-any feedback variable requires all four required fields together.
+any feedback variable requires the signing secret and spreadsheet ID plus app ID/secret or a Feedback pre-issued token together.
 
 Manually create A1:I1 (the app never writes headers):
 
@@ -269,3 +271,34 @@ See [the complete configuration handoff](feedback-config-handoff.md).
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
 
 Partial feedback configuration logs one warning with missing variable names grouped as SeaTalk/Sheets, never values. Empty feedback configuration logs only a disabled info line. A missing signing secret for an enabled public bot logs a clear error and exits with status 1. `/api/health.feedback` uses `extractor` and `extractionConfigured`; the top-level Tasks keys are unchanged.
+
+## Legacy names
+
+Rename these settings in the owner's real `.env` and deployed environment, keeping values private.
+The shared `src/env-names.js` resolver is used by the server, ZIP packager and device setup.
+New names win even if explicitly empty. A legacy-only value is accepted with one warning
+listing names and replacements, never values. No legacy setting configures Feedback.
+The ZIP always emits new names; the owner's local file is never rewritten.
+
+| Old Tasks name | New Tasks name |
+|---|---|
+| SEATALK_APP_ID | TASKS_SEATALK_APP_ID |
+| SEATALK_APP_SECRET | TASKS_SEATALK_APP_SECRET |
+| SEATALK_SIGNING_SECRET | TASKS_SEATALK_SIGNING_SECRET |
+| SEATALK_ACCESS_TOKEN | TASKS_SEATALK_ACCESS_TOKEN |
+| GOOGLE_SHEETS_SPREADSHEET_ID | TASKS_GOOGLE_SHEETS_SPREADSHEET_ID |
+| GOOGLE_SHEETS_SHEET_NAME | TASKS_GOOGLE_SHEETS_SHEET_NAME |
+| GOOGLE_SHEETS_RANGE | TASKS_GOOGLE_SHEETS_RANGE |
+| GOOGLE_SHEETS_WRITE_ENABLED | TASKS_GOOGLE_SHEETS_WRITE_ENABLED |
+
+`TASK_EXTRACTOR` stays unchanged. Shared settings stay unprefixed: `SEATALK_API_BASE_URL`,
+`HOST`, `PORT`, `GOOGLE_SERVICE_ACCOUNT_KEY_PATH`, `GOOGLE_OAUTH_*`, `AUTH_*`, `CHATFLOW_*`,
+`COMPASS_*` and `HOLIDAY_DATES`. The SeaTalk base URL applies to both clients.
+Existing `FEEDBACK_*` names are unchanged. New optional `FEEDBACK_SEATALK_ACCESS_TOKEN`
+is an alternative to that bot's app ID/secret; `FEEDBACK_GOOGLE_SHEETS_RANGE` defaults to `A:I`.
+Each enabled public bot requires its own signing secret and Sheet ID plus either matching app
+credentials or its own pre-issued token. Partial groups fail packaging before any ZIP is created.
+
+Rebuild the committed revision with the offline packager and replace the deployed configuration
+as one complete set. Renaming variables alone needs no new keys or Sheet sharing changes;
+share a newly selected Feedback Sheet with the existing service account as Editor.

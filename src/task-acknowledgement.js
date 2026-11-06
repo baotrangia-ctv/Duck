@@ -84,7 +84,7 @@ async function processTaskAcknowledgement(taskId, clickRecord, {
   });
 
   if (!googleSheetsWriteEnabled) {
-    updateProcessing(record, { sheet: { status: "paused", error: "GOOGLE_SHEETS_WRITE_ENABLED đang là false." }, confirmation: { status: "blocked" } });
+    updateProcessing(record, { sheet: { status: "paused", error: "TASKS_GOOGLE_SHEETS_WRITE_ENABLED đang là false." }, confirmation: { status: "blocked" } });
     await sendNotice(clickRecord, seatalk, "Hệ thống đang tắt ghi Google Sheet nên chưa thể xác nhận nhận task.");
     return { handled: true, blocked: true };
   }

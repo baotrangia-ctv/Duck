@@ -25,3 +25,12 @@ test("partial feedback startup warns once with grouped missing names only", () =
   feedbackConfiguration({}, { warn: (message) => warnings.push(message) });
   assert.equal(warnings.length, 1);
 });
+
+
+test("feedback accepts only its own pre-issued token and preserves its range", () => {
+  const config = feedbackConfiguration({ accessToken: "feedback-only", signingSecret: "signing", spreadsheetId: "sheet", range: "Feedback!A:I" });
+  assert.equal(config.enabled, true);
+  assert.equal(config.accessToken, "feedback-only");
+  assert.equal(config.range, "Feedback!A:I");
+  assert.equal(feedbackConfiguration({ accessToken: "feedback-only", spreadsheetId: "sheet" }, { loopback: true }).range, "A:I");
+});

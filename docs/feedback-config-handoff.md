@@ -13,17 +13,19 @@ commit or paste credential values into reports. Supply the entire app/Sheet grou
 |---|---|
 | FEEDBACK_SEATALK_APP_ID | New Feedback app's Basic Info & Credentials → App ID |
 | FEEDBACK_SEATALK_APP_SECRET | The same app's App Secret |
+| FEEDBACK_SEATALK_ACCESS_TOKEN | Optional pre-issued Feedback app token instead of app ID/secret |
 | FEEDBACK_SEATALK_SIGNING_SECRET | The same app's Event Callback Signing Secret; required for public binding |
 | FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID | New Sheet URL's segment between `/spreadsheets/d/` and the next slash; a full URL is also accepted |
+| FEEDBACK_GOOGLE_SHEETS_RANGE | Optional A:I write range (default `A:I`) |
 | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Exact worksheet/tab name; default `Sheet1` |
 | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | `false` while preparing; `true` only when ready to append confirmed feedback |
 | FEEDBACK_EXTRACTOR | `rules` by default; optional `chatflow`, `compass` or `auto` using existing CHATFLOW_* / COMPASS_* settings |
 
 The existing GOOGLE_SERVICE_ACCOUNT_KEY_PATH is shared. No second key, Google OAuth client,
 allowlist or session secret is needed. Existing task variables retain their task-bot meanings.
-Missing app ID/secret or spreadsheet ID disables feedback with a log line and 503 callbacks;
+Missing app ID/secret (without a pre-issued token) or spreadsheet ID disables feedback with a log line and 503 callbacks;
 an enabled feedback bot without a signing secret refuses startup on a non-loopback HOST.
-The packager requires all four app/secret/signing/spreadsheet fields if any FEEDBACK_* is set.
+The packager requires a signing secret and spreadsheet ID plus app ID/secret or a pre-issued token if any FEEDBACK_* is set.
 
 ## New SeaTalk app
 
@@ -56,7 +58,7 @@ URLs or `N/A`, Type is user-confirmed, Priority is always `P2` and Status is alw
 
 Also format task Sheet Deadline column D as `MM/DD/YYYY` and **convert existing DD/MM/YYYY
 values before rollout**. Merely changing display formatting does not convert old text cells.
-Chat input remains day-first. Reminder full-date reads become month-first; legacy no-year
+Chat input remains day-first. Reminder full-date reads become month-first; no-year
 `mm/dd` is month-first in the current Vietnam year, and ISO `yyyy-mm-dd` is still accepted.
 USER_ENTERED parsing depends on Sheet locale. Verify an ambiguous value such as `05/06/2026`
 means May 6, plus an unambiguous value such as `09/18/2026`, before enabling writes.
@@ -99,3 +101,5 @@ and the month-first deadline migration. These deployment/live-write checks remai
   added. Category suggestions are keyword-based by default and cannot be edited on the card.
 
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
+
+Tasks settings now use `TASKS_SEATALK_*` and `TASKS_GOOGLE_SHEETS_*`; see the [legacy migration table](integrations-and-config.md#legacy-names). Feedback never inherits legacy Tasks credentials.

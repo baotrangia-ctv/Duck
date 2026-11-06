@@ -15,6 +15,8 @@ compares fixture expectations for deadline, priority, and task.
 
 | File | Coverage |
 |---|---|
+| test/env-names.test.js | New-name precedence, one names-only legacy warning, bot isolation and legacy-consumer scan |
+| test/server-config.test.js | VM startup guards, shared SeaTalk base URL and independent bot credentials/ranges |
 | test/feedback-config.test.js | Disabled/incomplete feedback settings and non-loopback signing-secret guard |
 | test/feedback-extractor.test.js, fixtures/feedback-cases.json | All categories/types, mention stripping, empty content, references and fake provider fallback |
 | test/feedback-card.test.js | Suggested type marks, button-free completion and isolated callback grammar |
@@ -93,3 +95,5 @@ Feedback fixture coverage runs with `node --test test/feedback-extractor.test.js
 still requires `npm run eval:extract -- --provider rules` after policy/extraction changes.
 Packaging/device tests use temporary fake configuration only, including the optional feedback
 credential group and shared provider retention. They never package the developer's credentials.
+
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

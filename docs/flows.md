@@ -8,7 +8,7 @@ touches all three status groups.
 1. A POST to /callback, /seatalk/callback, or /webhook/seatalk enters handleWebhook.
 2. readRequestBody rejects bodies over 1,000,000 bytes with HTTP 413; malformed JSON returns 400.
 3. For non-verification events, signaturesMatch checks the Signature header when
-   SEATALK_SIGNING_SECRET is set: SHA-256 of the raw request bytes followed by the
+   TASKS_SEATALK_SIGNING_SECRET is set: SHA-256 of the raw request bytes followed by the
    secret encoded as Latin-1, compared with the lower-case hex Signature using a
    timing-safe comparison. Missing or invalid signatures return HTTP 401.
 4. event_verification bypasses signature validation, is recorded with addMessage, and returns
@@ -97,7 +97,7 @@ README-described DM-card plus thread-text fallback. See [gotchas](gotchas.md).
    a quoted SeaTalk assignment/update message can resolve through sheetMessageReferences.
 2. processSheetTaskUpdate requires a task ID or quote. The helper can produce a task-name query,
    but current server orchestration does not use findTasksByText to resolve that query.
-3. processSheetTaskUpdateById checks GOOGLE_SHEETS_WRITE_ENABLED, service-account configuration,
+3. processSheetTaskUpdateById checks TASKS_GOOGLE_SHEETS_WRITE_ENABLED, service-account configuration,
    row existence,
    and PIC or Creator email authorization. A blank Creator cell means only the PIC is authorized.
    It applies requested priority/deadline/status.
@@ -159,7 +159,7 @@ error is recorded instead of messaging the Creator.
 6. `AUTH_DISABLED=true` maps protected requests to `local@dev` with owner role and is accepted
    only for loopback hosts. SeaTalk webhook aliases remain public and do not use dashboard
    cookies. An empty signing secret accepts unsigned webhook requests, so a non-loopback bind
-   requires `SEATALK_SIGNING_SECRET` at startup.
+   requires `TASKS_SEATALK_SIGNING_SECRET` at startup.
 
 ## 9. Dashboard and SSE
 
@@ -168,7 +168,7 @@ error is recorded instead of messaging the Creator.
 2. addMessage broadcasts message packets. updateProcessing broadcasts processing packets with
    record id and processing state. DELETE /api/messages broadcasts clear.
 3. public/app.js first calls `/api/me`, displays the email and role, and hides owner controls for
-   viewers. It handles snapshot by replacing state.messages; message prepends/caps at 100;
+   viewers. It handles snapshot by replacing state.messages; message prepends/caps at 100 per bot;
    processing replaces the matching record's processing object; clear empties the display.
 4. The server checks session expiry and allowlist membership every 60 seconds while SSE is open,
    ending the stream when access is revoked. On stream error the dashboard calls `/api/me` before
@@ -270,3 +270,5 @@ Dashboard tabs use #tasks / #feedback, remember the selected tab locally, and fi
 feed, table, callback URL and Sheets status by bot. Clearing history clears both tabs.
 
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
+
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

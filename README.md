@@ -23,9 +23,9 @@ Mở <http://localhost:3030>. Đây chỉ là URL dashboard local; SeaTalk khôn
 3. SeaTalk sẽ gửi event `event_verification`; server tự trả lại object `event` chứa `seatalk_challenge`.
 4. Khi người dùng nhắn tin cho bot, event `message_from_bot_subscriber` sẽ được nhận và hiển thị trên Activity feed.
 
-Để bật kiểm tra chữ ký, đặt `SEATALK_SIGNING_SECRET` trong `.env` bằng Signing Secret của SeaTalk rồi khởi động lại server. Chữ ký được kiểm tra theo công thức SeaTalk dùng trong adapter mẫu: SHA-256 của raw request body nối với signing secret.
+Để bật kiểm tra chữ ký, đặt `TASKS_SEATALK_SIGNING_SECRET` trong `.env` bằng Signing Secret của SeaTalk rồi khởi động lại server. Chữ ký được kiểm tra theo công thức SeaTalk dùng trong adapter mẫu: SHA-256 của raw request body nối với signing secret.
 
-Để bot gửi card xác nhận, cần thêm `SEATALK_APP_ID` và `SEATALK_APP_SECRET` lấy từ **Basic Info & Credentials** của app Bot. Có thể dùng `SEATALK_ACCESS_TOKEN` nếu hệ thống của bạn đã cấp sẵn token. Bot tự lấy/cache App Access Token khi cần.
+Để bot gửi card xác nhận, cần thêm `TASKS_SEATALK_APP_ID` và `TASKS_SEATALK_APP_SECRET` lấy từ **Basic Info & Credentials** của app Bot. Có thể dùng `TASKS_SEATALK_ACCESS_TOKEN` nếu hệ thống của bạn đã cấp sẵn token. Bot tự lấy/cache App Access Token khi cần.
 
 ## Trích xuất task và ghi vào Google Sheet
 
@@ -70,11 +70,11 @@ TASK_EXTRACTOR=auto
 HOLIDAY_DATES=01/05/2026,02/09/2026
 CHATFLOW_API_URL=https://ai.insea.io/api/chatflows/26607/run?stream=true
 CHATFLOW_API_TOKEN=your_chatflow_token
-GOOGLE_SHEETS_SPREADSHEET_ID=your_spreadsheet_id_or_full_url
-GOOGLE_SHEETS_SHEET_NAME=Sheet1
-GOOGLE_SHEETS_RANGE=A:I
+TASKS_GOOGLE_SHEETS_SPREADSHEET_ID=your_spreadsheet_id_or_full_url
+TASKS_GOOGLE_SHEETS_SHEET_NAME=Sheet1
+TASKS_GOOGLE_SHEETS_RANGE=A:I
 GOOGLE_SERVICE_ACCOUNT_KEY_PATH=.auth/google-service-account.json
-GOOGLE_SHEETS_WRITE_ENABLED=true
+TASKS_GOOGLE_SHEETS_WRITE_ENABLED=true
 GOOGLE_OAUTH_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 GOOGLE_OAUTH_CLIENT_SECRET=your-web-client-secret
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3030/auth/google/callback
@@ -84,10 +84,10 @@ AUTH_SESSION_TTL_DAYS=30
 AUTH_SESSION_SECRET=
 
 # SeaTalk outbound messaging for confirmation cards/thread replies.
-SEATALK_APP_ID=your_seatalk_app_id
-SEATALK_APP_SECRET=your_seatalk_app_secret
+TASKS_SEATALK_APP_ID=your_seatalk_app_id
+TASKS_SEATALK_APP_SECRET=your_seatalk_app_secret
 # Optional alternative to APP_ID/APP_SECRET:
-# SEATALK_ACCESS_TOKEN=your_seatalk_access_token
+# TASKS_SEATALK_ACCESS_TOKEN=your_seatalk_access_token
 SEATALK_API_BASE_URL=https://openapi.seatalk.io
 ```
 
@@ -101,15 +101,15 @@ Nếu Google báo `redirect_uri_mismatch`, lỗi xuất hiện trên trang Googl
 
 Tạo `.auth/allowlist.json` từ `allowlist.example.json`, rồi điền email vào `owners` hoặc `viewers`. Owner có thể xóa lịch sử và gửi tin nhắn thử; viewer chỉ xem dashboard. `.auth/` đã được ignore khỏi Git. Nếu `AUTH_SESSION_SECRET` để trống, server tạo secret ngẫu nhiên trong `.auth/session-secret` để giữ phiên đăng nhập qua lần restart. Luồng local thông thường vẫn dùng allowlist và Google login với `GOOGLE_OAUTH_REDIRECT_URI` khớp chính xác; xem log server khi cần kiểm tra redirect URI.
 
-Sau khi service account có quyền truy cập Sheet, task chỉ được ghi khi người dùng bấm **Confirm** trên card và `GOOGLE_SHEETS_WRITE_ENABLED=true`. Dashboard hiển thị trạng thái cấu hình và quyền truy cập của service account.
+Sau khi service account có quyền truy cập Sheet, task chỉ được ghi khi người dùng bấm **Confirm** trên card và `TASKS_GOOGLE_SHEETS_WRITE_ENABLED=true`. Dashboard hiển thị trạng thái cấu hình và quyền truy cập của service account.
 
-Nếu dashboard báo chưa truy cập được Sheet, kiểm tra `GOOGLE_SHEETS_SPREADSHEET_ID` và share Sheet cho đúng `client_email` với quyền **Editor**. Nếu Google báo Sheets API chưa được bật, mở **APIs & Services → Library**, tìm **Google Sheets API** trong project của service account rồi bấm **Enable**.
+Nếu dashboard báo chưa truy cập được Sheet, kiểm tra `TASKS_GOOGLE_SHEETS_SPREADSHEET_ID` và share Sheet cho đúng `client_email` với quyền **Editor**. Nếu Google báo Sheets API chưa được bật, mở **APIs & Services → Library**, tìm **Google Sheets API** trong project của service account rồi bấm **Enable**.
 
-Google Sheet dùng chín cột theo đúng thứ tự `ID`, `Task`, `PIC`, `Deadline`, `Priority`, `Status`, `CreatedAt`, `UpdatedAt`, `Creator` trong vùng `GOOGLE_SHEETS_RANGE`. `GOOGLE_SHEETS_SPREADSHEET_ID` có thể là ID thuần hoặc full URL của spreadsheet. Khi bật ghi Sheet, task chỉ được append sau khi Confirm; các draft đã ghi sẽ được update đúng dòng khi người dùng chỉnh sửa và Confirm lại. Với task đã ghi, PIC hoặc Creator có thể đổi Priority, Deadline và Status bằng tin nhắn quote, Task ID hoặc các nút trên card cập nhật. Nếu cột Creator trống thì chỉ PIC được chỉnh sửa. Server chống ghi trùng khi SeaTalk gửi lại cùng `event_id` hoặc `message_id`. Nút **Gửi tin nhắn thử** chỉ kiểm tra extraction và không gửi card/ghi dòng demo vào Sheet.
+Google Sheet dùng chín cột theo đúng thứ tự `ID`, `Task`, `PIC`, `Deadline`, `Priority`, `Status`, `CreatedAt`, `UpdatedAt`, `Creator` trong vùng `TASKS_GOOGLE_SHEETS_RANGE`. `TASKS_GOOGLE_SHEETS_SPREADSHEET_ID` có thể là ID thuần hoặc full URL của spreadsheet. Khi bật ghi Sheet, task chỉ được append sau khi Confirm; các draft đã ghi sẽ được update đúng dòng khi người dùng chỉnh sửa và Confirm lại. Với task đã ghi, PIC hoặc Creator có thể đổi Priority, Deadline và Status bằng tin nhắn quote, Task ID hoặc các nút trên card cập nhật. Nếu cột Creator trống thì chỉ PIC được chỉnh sửa. Server chống ghi trùng khi SeaTalk gửi lại cùng `event_id` hoặc `message_id`. Nút **Gửi tin nhắn thử** chỉ kiểm tra extraction và không gửi card/ghi dòng demo vào Sheet.
 
-Hiện tại chế độ ghi Sheet vẫn tắt mặc định bằng `GOOGLE_SHEETS_WRITE_ENABLED=false`. Dashboard vẫn hiển thị bảng **Thông tin sau khi extract payload** realtime. Khi muốn bật ghi, đặt biến này thành `true` và restart server.
+Hiện tại chế độ ghi Sheet vẫn tắt mặc định bằng `TASKS_GOOGLE_SHEETS_WRITE_ENABLED=false`. Dashboard vẫn hiển thị bảng **Thông tin sau khi extract payload** realtime. Khi muốn bật ghi, đặt biến này thành `true` và restart server.
 
-Dashboard local thông thường vẫn dùng allowlist và Google login; cấu hình `.auth/allowlist.json`, OAuth Client ID loại **Web application** và `GOOGLE_OAUTH_REDIRECT_URI` như hướng dẫn trên. `AUTH_DISABLED=true` chỉ là lối tắt tạm thời cho kiểm tra tự động trên máy local; biến này bỏ qua đăng nhập, chỉ được phép với `HOST` loopback và server sẽ hiện cảnh báo rõ ràng. Nếu bind ra mạng ngoài loopback, cần đặt `SEATALK_SIGNING_SECRET`; webhook SeaTalk vẫn là endpoint server-to-server và không dùng cookie đăng nhập.
+Dashboard local thông thường vẫn dùng allowlist và Google login; cấu hình `.auth/allowlist.json`, OAuth Client ID loại **Web application** và `GOOGLE_OAUTH_REDIRECT_URI` như hướng dẫn trên. `AUTH_DISABLED=true` chỉ là lối tắt tạm thời cho kiểm tra tự động trên máy local; biến này bỏ qua đăng nhập, chỉ được phép với `HOST` loopback và server sẽ hiện cảnh báo rõ ràng. Nếu bind ra mạng ngoài loopback, cần đặt `TASKS_SEATALK_SIGNING_SECRET`; webhook SeaTalk vẫn là endpoint server-to-server và không dùng cookie đăng nhập.
 
 Nếu dashboard hiển thị `local@dev` hoặc banner đỏ, `AUTH_DISABLED=true` đang được bật. Trong PowerShell chạy `Remove-Item Env:AUTH_DISABLED -ErrorAction SilentlyContinue`, xóa dòng `AUTH_DISABLED` khỏi `.env` nếu có rồi restart server. Không dán giá trị biến này vào nơi khác.
 
@@ -163,3 +163,5 @@ cập nhật trạng thái, nghe thread hoặc sửa góp ý qua chat; draft ch�
 **Chuyển đổi Deadline:** Sheet task cột D nay dùng MM/DD/YYYY. Nội dung chat như 18/9/2026
 vẫn hiểu là ngày 18 tháng 9. Chủ Sheet cần chuyển dữ liệu cũ từ DD/MM/YYYY, định dạng lại cột D
 và kiểm tra locale với ngày dễ nhầm tháng/ngày trước khi triển khai.
+
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

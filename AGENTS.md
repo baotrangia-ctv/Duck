@@ -26,7 +26,7 @@ registered there (by default `http://localhost:3030/auth/google/callback`). `AUT
 is a temporary escape hatch for automated local checks only; it bypasses login and is accepted
 only with a loopback `HOST`. POST http://localhost:3030/api/test-message to create a local sample;
 it extracts fields without sending a confirmation card or writing a Sheet row. The default
-server bind is 0.0.0.0:3030 and requires `SEATALK_SIGNING_SECRET`.
+server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 
 ## Repo map
 
@@ -40,6 +40,8 @@ server bind is 0.0.0.0:3030 and requires `SEATALK_SIGNING_SECRET`.
 | src/feedback-flow.js | Sender-only feedback drafts, confirmation queue and write gates |
 | src/feedback-card.js, src/feedback-routing.js | Feedback card and separate fb: callback grammar |
 | src/feedback-sheets.js | Feedback A–I rows and Vietnam-local Created At |
+| src/env-names.js | Shared Tasks legacy-name resolver; server and deployment tooling |
+| src/sheet-text.js | Literal text protection for USER_ENTERED Sheet cells |
 | src/sheets-client.js | Shared Sheets transport, access checks and write queue |
 | src/message-mentions.js | Verified leading mention stripping shared with reminders |
 | src/google-sheets.js | Google Sheets REST API, service-account auth, row reads/writes |
@@ -103,7 +105,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
   authorization behavior unless deliberately making a breaking change.
 - Dashboard and API routes require a signed session and a current allowlist role. CORS headers
   are not sent; mutating dashboard requests validate Origin against Host.
-- SeaTalk webhook routes remain public and are protected only when SEATALK_SIGNING_SECRET is
+- Tasks webhook routes remain public and are protected only when TASKS_SEATALK_SIGNING_SECRET is
   set. An empty secret accepts unsigned callbacks; non-loopback binds require a nonempty secret.
 - AUTH_DISABLED=true is only for temporary automated local checks and works only with a loopback
   HOST; never expose it on an untrusted network.
@@ -144,7 +146,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
 - [docs/architecture.md](docs/architecture.md) — modules, state, and concurrency.
 - [docs/flows.md](docs/flows.md) — callback, task, update, service-account, and dashboard flows.
 - [docs/extraction.md](docs/extraction.md) — provider and field precedence details.
-- [docs/integrations-and-config.md](docs/integrations-and-config.md) — env vars, routes, SeaTalk, Sheets.
+- [docs/integrations-and-config.md](docs/integrations-and-config.md) — per-bot env inventory, legacy rename table, routes, SeaTalk, Sheets.
 - [docs/testing.md](docs/testing.md) — suites, fakes, evaluator, and change checklist.
 - [docs/gotchas.md](docs/gotchas.md) — source-verified traps and known mismatches.
 - [docs/git-workflow.md](docs/git-workflow.md) — full local commit policy.

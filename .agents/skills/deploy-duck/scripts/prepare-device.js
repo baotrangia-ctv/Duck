@@ -1,3 +1,4 @@
+import { resolveEnvNames } from "../../../../src/env-names.js";
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createPrivateKey, randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
@@ -28,7 +29,16 @@ function prepareDevice({ configRoot = repoRoot, owners = [], serviceAccountFile 
     }
   };
   loadValues();
-  const value = (name) => environment[name] || values[name] || "";
+  let resolvedValues;
+  let namesResolved = false;
+  const refreshValues = () => {
+    const inputs = { ...values };
+    for (const [name, value] of Object.entries(environment)) if (value != null) inputs[name] = value;
+    resolvedValues = resolveEnvNames(inputs, namesResolved ? { warn() {} } : {});
+    namesResolved = true;
+  };
+  refreshValues();
+  const value = (name) => resolvedValues[name] || "";
   const keyPath = resolve(root, value("GOOGLE_SERVICE_ACCOUNT_KEY_PATH") || ".auth/google-service-account.json");
   const allowlistPath = resolve(root, value("AUTH_ALLOWLIST_PATH") || ".auth/allowlist.json");
   if (serviceAccountFile && !existsSync(keyPath) && !validKey(resolve(serviceAccountFile))) throw new Error("Selected service-account file is invalid; no files were changed.");
@@ -43,7 +53,10 @@ function prepareDevice({ configRoot = repoRoot, owners = [], serviceAccountFile 
     }
   };
   create(".env", readFileSync(join(repoRoot, ".env.example"), "utf8"));
+  const restoredValues = resolvedValues;
   loadValues();
+  refreshValues();
+  resolvedValues = { ...resolvedValues, ...restoredValues };
   create(".auth/allowlist.json", JSON.stringify({ owners: normalizedOwners, viewers: [] }, null, 2) + "\n", allowlistPath);
   if (value("AUTH_SESSION_SECRET")) result.preserved.push("AUTH_SESSION_SECRET");
   else if (existsSync(join(root, ".auth/session-secret"))) result.preserved.push(".auth/session-secret");
@@ -55,13 +68,16 @@ function prepareDevice({ configRoot = repoRoot, owners = [], serviceAccountFile 
     result.created.push(".auth/google-service-account.json");
   }
 
-  for (const name of ["SEATALK_SIGNING_SECRET", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_SHEETS_SPREADSHEET_ID"]) {
+  for (const name of ["TASKS_SEATALK_SIGNING_SECRET", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID"]) {
     if (!value(name).trim()) result.missing.push(name);
   }
-  if (!(value("SEATALK_APP_ID") && value("SEATALK_APP_SECRET")) && !value("SEATALK_ACCESS_TOKEN")) result.missing.push("SEATALK_APP_ID + SEATALK_APP_SECRET (or SEATALK_ACCESS_TOKEN)");
-  const feedbackKeys = ["FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR"];
+  if (!(value("TASKS_SEATALK_APP_ID") && value("TASKS_SEATALK_APP_SECRET")) && !value("TASKS_SEATALK_ACCESS_TOKEN")) result.missing.push("TASKS_SEATALK_APP_ID + TASKS_SEATALK_APP_SECRET (or TASKS_SEATALK_ACCESS_TOKEN)");
+  const feedbackKeys = ["FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE"];
   if (feedbackKeys.some((name) => value(name).trim())) {
-    for (const name of feedbackKeys.slice(0, 4)) if (!value(name).trim()) result.missing.push(name);
+    for (const name of ["FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID"]) if (!value(name).trim()) result.missing.push(name);
+    if (!(value("FEEDBACK_SEATALK_APP_ID") && value("FEEDBACK_SEATALK_APP_SECRET")) && !value("FEEDBACK_SEATALK_ACCESS_TOKEN")) {
+      for (const name of ["FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET"]) if (!value(name).trim()) result.missing.push(name);
+    }
     const feedbackProvider = value("FEEDBACK_EXTRACTOR");
     for (const name of feedbackProvider === "chatflow" ? ["CHATFLOW_API_URL", "CHATFLOW_API_TOKEN"] : feedbackProvider === "compass" ? ["COMPASS_API_KEY"] : []) {
       if (!value(name).trim()) result.missing.push(name);
