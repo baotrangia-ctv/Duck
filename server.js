@@ -120,16 +120,22 @@ const googleSheets = new GoogleSheetsClient({
   range: process.env.GOOGLE_SHEETS_RANGE || "A:I",
   tokenProvider: googleTokenProvider,
 });
-const feedbackConfig = feedbackConfiguration({
-  appId: process.env.FEEDBACK_SEATALK_APP_ID || "",
-  appSecret: process.env.FEEDBACK_SEATALK_APP_SECRET || "",
-  signingSecret: process.env.FEEDBACK_SEATALK_SIGNING_SECRET || "",
-  spreadsheetId: process.env.FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID || "",
-  sheetName: process.env.FEEDBACK_GOOGLE_SHEETS_SHEET_NAME || "Sheet1",
-  writeEnabled: process.env.FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED || "false",
-  provider: process.env.FEEDBACK_EXTRACTOR || "rules",
-}, { loopback: isLoopbackHost(host) });
-if (!feedbackConfig.enabled) console.info("Feedback Collection: disabled (configuration incomplete).");
+let feedbackConfig;
+try {
+  feedbackConfig = feedbackConfiguration({
+    appId: process.env.FEEDBACK_SEATALK_APP_ID,
+    appSecret: process.env.FEEDBACK_SEATALK_APP_SECRET,
+    signingSecret: process.env.FEEDBACK_SEATALK_SIGNING_SECRET,
+    spreadsheetId: process.env.FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID,
+    sheetName: process.env.FEEDBACK_GOOGLE_SHEETS_SHEET_NAME,
+    writeEnabled: process.env.FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED,
+    provider: process.env.FEEDBACK_EXTRACTOR,
+  }, { loopback: isLoopbackHost(host) });
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+if (!feedbackConfig.enabled) console.info("Feedback Collection: disabled.");
 
 const tasksBot = {
   id: "tasks", seatalk, signingSecret, sheets: googleSheets, extractor: taskExtractor,
@@ -1650,8 +1656,8 @@ const server = createServer(async (request, response) => {
       messages: messages.length,
       feedback: {
         enabled: feedbackBot.enabled, signatureCheck: Boolean(feedbackBot.signingSecret),
-        seatalkConfigured: feedbackBot.seatalk.isConfigured(), taskExtractor: feedbackBot.extractor.provider,
-        taskExtractionConfigured: feedbackBot.extractor.configured,
+        seatalkConfigured: feedbackBot.seatalk.isConfigured(), extractor: feedbackBot.extractor.provider,
+        extractionConfigured: feedbackBot.extractor.configured,
         googleSheetsWriteEnabled: feedbackBot.writeEnabled, googleSheetsConfigured: feedbackBot.sheets.isConfigured(),
         googleSheetsAuthorized: feedbackBot.sheets.isAuthorized(), googleServiceAccountEmail: feedbackBot.sheets.getStatus().accountEmail,
       },

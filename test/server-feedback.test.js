@@ -32,7 +32,8 @@ function setup(flowOptions = {}) {
     sendJson: (response, status, data) => { response.status = status; response.data = data; },
     shouldProcessMessage: () => false, processTask: async () => {},
     parseConfirmationButtonValue: () => null,
-    googleSheetsWriteEnabled: false,
+    googleSheetsWriteEnabled: false, signingSecret: "tasks-fake", chatflowUrl: "", chatflowToken: "",
+    taskExtractor: { provider: "rules", configured: true }, seatalk: context.seatalk, googleSheets: context.sheets,
   };
   const names = ["getHeader", "signaturesMatch", "toIsoTime", "parseSeaTalkEvent", "initialProcessingState", "addMessage", "findTaskRecord", "updateProcessing", "handleWebhook", "hasInvalidOrigin"];
   const api = runInNewContext(names.map(declaration).join("\n") + `\n({ ${names.join(",")} })`, globals);
@@ -205,4 +206,15 @@ test("feedback drafts expire on message and click activity and release records",
     await s.webhook(mention(`later-${i}`));
     assert.equal(s.globals.feedbackFlow.drafts.size, 1);
   }
+});
+
+
+test("feedback health exposes extractor fields without task names", async () => {
+  const s = setup(), response = {};
+  await s.route({ method: "GET", url: "/api/health", role: "viewer", headers: { host: "localhost" } }, response);
+  assert.equal(response.data.feedback.extractor, "rules");
+  assert.equal(response.data.feedback.extractionConfigured, true);
+  assert.equal("taskExtractor" in response.data.feedback, false);
+  assert.equal("taskExtractionConfigured" in response.data.feedback, false);
+  assert.equal(response.data.taskExtractor, "rules");
 });

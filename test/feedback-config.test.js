@@ -13,3 +13,15 @@ test("feedback stays disabled when incomplete and requires a secret off loopback
   assert.equal(local.provider, "rules");
   assert.equal(local.sheetName, "Sheet1");
 });
+
+
+test("partial feedback startup warns once with grouped missing names only", () => {
+  const warnings = [];
+  feedbackConfiguration({ appId: "private-value" }, { loopback: true, warn: (message) => warnings.push(message) });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /SeaTalk.*FEEDBACK_SEATALK_APP_SECRET/);
+  assert.match(warnings[0], /Sheets.*FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID/);
+  assert.doesNotMatch(warnings[0], /private-value/);
+  feedbackConfiguration({}, { warn: (message) => warnings.push(message) });
+  assert.equal(warnings.length, 1);
+});

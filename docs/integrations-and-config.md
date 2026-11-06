@@ -267,3 +267,5 @@ Task Deadline column D also uses MM/DD/YYYY; convert existing day-first values b
 See [the complete configuration handoff](feedback-config-handoff.md).
 
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
+
+Partial feedback configuration logs one warning with missing variable names grouped as SeaTalk/Sheets, never values. Empty feedback configuration logs only a disabled info line. A missing signing secret for an enabled public bot logs a clear error and exits with status 1. `/api/health.feedback` uses `extractor` and `extractionConfigured`; the top-level Tasks keys are unchanged.
