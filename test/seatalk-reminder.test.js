@@ -4,12 +4,12 @@ import { SeaTalkClient, buildTaskReminderMessage, buildTaskDoneMessage } from ".
 import { parseConfirmationButtonValue } from "../src/confirmation-routing.js";
 
 test("reminder and completed cards preserve exact copy, format and callback shape", () => {
-  const task = { id: 12, task: "Làm báo cáo", priority: "P1", deadline: "28/10/2026", status: "IN PROGRESS" };
+  const task = { id: 12, task: "Làm báo cáo", priority: "P1", deadline: "10/28/2026", status: "IN PROGRESS" };
   const card = buildTaskReminderMessage(task, { now: "2026-10-27T05:00:00Z" });
   assert.equal(card.tag, "interactive_message");
   assert.deepEqual(card.interactive_message.elements, [
     { element_type: "title", title: { text: "🚨 [P1] Task Deadline Alert" } },
-    { element_type: "description", description: { format: 1, text: "**Task:** Làm báo cáo\n**Deadline:** 28/10/2026\n**Progress:** IN PROGRESS\n**Status:** Còn 1 ngày đến Deadline" } },
+    { element_type: "description", description: { format: 1, text: "**Task:** Làm báo cáo\n**Deadline:** 10/28/2026\n**Progress:** IN PROGRESS\n**Status:** Còn 1 ngày đến Deadline" } },
     { element_type: "button", button: { button_type: "callback", text: "✅ DONE", value: "task:done:12" } },
   ]);
   const done = buildTaskDoneMessage(task).interactive_message.elements;

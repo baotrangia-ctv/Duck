@@ -172,7 +172,7 @@ Ordered roughly by blast radius.
 
 ## Reminder deadlines and DONE clicks use current Sheet state
 
-- **What:** Reminders skip DONE/NOT DO rows. Deadline text accepts dd/mm/yyyy, yyyy-mm-dd and
+- **What:** Reminders skip DONE/NOT DO rows. Deadline text accepts mm/dd/yyyy, yyyy-mm-dd and
   dd/mm in the current Vietnam year. Invalid dates show `Chưa xác định Deadline`.
 - **Why:** Day comparisons must use Asia/Ho_Chi_Minh calendar dates, including near midnight UTC.
   JavaScript date rollover must not turn an invalid date such as 31/02 into a valid deadline.
@@ -220,3 +220,5 @@ Ordered roughly by blast radius.
 - **Where:** README.md under “Chạy local”.
 - **Do:** Treat the README path as an example, not a portable path; use your current repository
   root instead.
+
+Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and format column D accordingly. USER_ENTERED parsing depends on Sheet locale; the owner must verify ambiguous dates. Short no-year reminder values remain day-first in the current Vietnam year.

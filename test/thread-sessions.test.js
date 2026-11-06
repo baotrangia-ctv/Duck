@@ -101,7 +101,7 @@ test("confirmation cards display the thread short task ID", () => {
     shortId: "2",
     pic: "an@example.com",
     task: "Cập nhật dashboard",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
   };
   const confirmation = buildConfirmationMessage(draft, "task:confirm:draft-2");

@@ -57,15 +57,15 @@ test("Phase 2 intent extracts Sheet ID and supports Priority/Deadline/Status", (
 
 test("Sheet task row parsing and content matching return row numbers", () => {
   const rows = [
-    [5, "Update UI/UX SAP", "pic@example.com", "25/09/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"],
-    [6, "Update UI/UX Web", "other@example.com", "26/09/2026", "P1", "IN PROGRESS", "created", "updated", "other-creator@example.com"],
+    [5, "Update UI/UX SAP", "pic@example.com", "09/25/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"],
+    [6, "Update UI/UX Web", "other@example.com", "09/26/2026", "P1", "IN PROGRESS", "created", "updated", "other-creator@example.com"],
   ];
   assert.deepEqual(sheetRowToTask(rows[0], 2), {
     id: 5,
     rowNumber: 2,
     task: "Update UI/UX SAP",
     pic: "pic@example.com",
-    deadline: "25/09/2026",
+    deadline: "09/25/2026",
     priority: "P2",
     status: "IN PROGRESS",
     createdAt: "created",
@@ -91,8 +91,8 @@ test("Google Sheets client finds a task by ID and by content", async () => {
   client.readValues = async (range) => {
     readRanges.push(range);
     return [
-      [5, "Update UI/UX SAP", "pic@example.com", "25/09/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"],
-      [6, "Update UI/UX Web", "other@example.com", "26/09/2026", "P1", "IN PROGRESS", "created", "updated", "other-creator@example.com"],
+      [5, "Update UI/UX SAP", "pic@example.com", "09/25/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"],
+      [6, "Update UI/UX Web", "other@example.com", "09/26/2026", "P1", "IN PROGRESS", "created", "updated", "other-creator@example.com"],
     ];
   };
 
@@ -107,7 +107,7 @@ test("Sheet update routes, cards, and permission support PIC and Creator", () =>
     id: 5,
     task: "Update UI/UX SAP",
     pic: "pic@example.com",
-    deadline: "25/09/2026",
+    deadline: "09/25/2026",
     priority: "P2",
     status: "IN PROGRESS",
   }, "update-1");
@@ -115,7 +115,7 @@ test("Sheet update routes, cards, and permission support PIC and Creator", () =>
     id: 5,
     task: "Update UI/UX SAP",
     pic: "pic@example.com",
-    deadline: "26/09/2026",
+    deadline: "09/26/2026",
     priority: "P1",
     status: "DONE",
   }, "update-1");
@@ -203,7 +203,7 @@ test("Sheet update preserves the existing Creator when omitted from update field
   });
   client.readValues = async (range) => {
     assert.equal(range, "Sheet1!A2:I2");
-    return [[5, "Task", "pic@example.com", "25/09/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"]];
+    return [[5, "Task", "pic@example.com", "09/25/2026", "P2", "IN PROGRESS", "created", "updated", "creator@example.com"]];
   };
   const originalFetch = globalThis.fetch;
   let requestUrl;
@@ -218,7 +218,7 @@ test("Sheet update preserves the existing Creator when omitted from update field
       id: 5,
       task: "Task",
       pic: "pic@example.com",
-      deadline: "26/09/2026",
+      deadline: "09/26/2026",
       priority: "P1",
       status: "DONE",
       createdAt: "created",
@@ -245,7 +245,7 @@ test("conditional Sheet status update re-reads before writing and preserves the 
   let currentStatus = "TODO";
   client.readValues = async (range) => {
     assert.equal(range, "Sheet1!A7:I7");
-    return [[42, "Task", "pic@example.com", "30/09/2026", "P1", currentStatus, "created", "old-updated", "creator@example.com"]];
+    return [[42, "Task", "pic@example.com", "09/30/2026", "P1", currentStatus, "created", "old-updated", "creator@example.com"]];
   };
   const originalFetch = globalThis.fetch;
   let requestBody;

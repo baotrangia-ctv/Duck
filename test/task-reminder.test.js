@@ -31,15 +31,15 @@ test("reminder command removes multiword display names using verified leading Se
 
 test("deadline status compares valid calendar dates in Vietnam and never throws for invalid input", () => {
   const cases = [
-    ["01/11/2026", "2026-10-31T05:00:00Z", "Còn 1 ngày đến Deadline"],
+    ["11/01/2026", "2026-10-31T05:00:00Z", "Còn 1 ngày đến Deadline"],
     ["01/01/2027", "2026-12-31T05:00:00Z", "Còn 1 ngày đến Deadline"],
     ["2026-10-27", "2026-10-26T17:01:00Z", "Đã đến Deadline"],
     ["27/10", "2026-10-26T16:59:00Z", "Còn 1 ngày đến Deadline"],
-    ["26/10/2026", "2026-10-26T17:01:00Z", "Quá 1 ngày so với Deadline"],
-    ["29/02/2028", "2028-02-28T05:00:00Z", "Còn 1 ngày đến Deadline"],
+    ["10/26/2026", "2026-10-26T17:01:00Z", "Quá 1 ngày so với Deadline"],
+    ["02/29/2028", "2028-02-28T05:00:00Z", "Còn 1 ngày đến Deadline"],
   ];
   for (const [deadline, now, expected] of cases) assert.equal(computeDeadlineStatus(deadline, now), expected);
-  for (const deadline of ["", null, undefined, "nonsense", "31/02/2026", "29/02/2026", "2026-13-01", "00/10", "01/00/2026", {}]) {
+  for (const deadline of ["", null, undefined, "nonsense", "02/31/2026", "02/29/2026", "2026-13-01", "00/10", "00/01/2026", {}]) {
     assert.equal(computeDeadlineStatus(deadline, "2026-10-27T00:00:00Z"), "Chưa xác định Deadline");
   }
   assert.equal(computeDeadlineStatus("27/10", "bad date"), "Chưa xác định Deadline");
@@ -99,4 +99,10 @@ test("integration gates prevent all reads and DMs", async () => {
     assert.deepEqual(deps.reads, []);
     assert.deepEqual(deps.sent, []);
   }
+});
+
+test("Sheet full dates are month-first and short legacy dates remain day-first", () => {
+  assert.equal(computeDeadlineStatus("05/06/2026", "2026-05-06T05:00:00Z"), "Đã đến Deadline");
+  assert.equal(computeDeadlineStatus("6/5", "2026-05-06T05:00:00Z"), "Đã đến Deadline");
+  assert.equal(computeDeadlineStatus("02/30/2026"), "Chưa xác định Deadline");
 });

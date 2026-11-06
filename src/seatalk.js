@@ -29,7 +29,7 @@ function addDays(isoDate, days) {
 }
 
 function formatDeadlineDate(isoDate) {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     day: "2-digit",
     month: "2-digit",

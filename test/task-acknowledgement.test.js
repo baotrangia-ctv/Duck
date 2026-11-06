@@ -8,7 +8,7 @@ function makeTask(status = "TODO") {
     rowNumber: 7,
     task: "Cập nhật dashboard",
     pic: "pic@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
     status,
     createdAt: "created",
@@ -91,7 +91,7 @@ test("PIC acknowledgement updates TODO to IN PROGRESS and preserves Creator", as
   assert.equal(dependencies.writes[0].fields.id, 42);
   assert.equal(dependencies.task.creator, "creator@example.com");
   assert.equal(dependencies.task.priority, "P1");
-  assert.equal(dependencies.task.deadline, "30/09/2026");
+  assert.equal(dependencies.task.deadline, "09/30/2026");
   assert.equal(dependencies.cards[0].messageId, "assignment-card");
   assert.equal(dependencies.cards[0].message.interactive_message.elements[0].title.text, "✅ Đã nhận task");
   assert.equal(dependencies.cards[0].message.interactive_message.elements.length, 2);

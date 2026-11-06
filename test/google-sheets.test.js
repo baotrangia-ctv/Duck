@@ -58,7 +58,7 @@ test("sheet access results are cached for 60 seconds", async () => {
 
 test("find, append, and update keep their Sheets API requests and A-I row shape", async () => {
   const requests = [];
-  const existingRow = [7, "Original task", "pic@example.com", "30/09/2026", "P2", "TODO", "created", "updated", "creator@example.com"];
+  const existingRow = [7, "Original task", "pic@example.com", "09/30/2026", "P2", "TODO", "created", "updated", "creator@example.com"];
   const client = clientWithResponse(200, {
     fetchImpl: async (url, options) => {
       requests.push({ url: String(url), ...options });
@@ -84,13 +84,13 @@ test("find, append, and update keep their Sheets API requests and A-I row shape"
 
   assert.equal((await client.findTaskById(7)).rowNumber, 2);
   const appended = await client.appendTask({
-    task: "New task", pic: "pic@example.com", deadline: "01/10/2026", priority: "P1",
+    task: "New task", pic: "pic@example.com", deadline: "10/01/2026", priority: "P1",
     status: "TODO", createdAt: "new-created", creator: "creator@example.com",
   });
   assert.equal(appended.taskId, 8);
   assert.equal(appended.rowNumber, 3);
   const updated = await client.updateTask(2, {
-    id: 7, task: "Updated task", pic: "pic@example.com", deadline: "02/10/2026",
+    id: 7, task: "Updated task", pic: "pic@example.com", deadline: "10/02/2026",
     priority: "P0", status: "IN PROGRESS", createdAt: "created", updatedAt: "changed",
   });
   assert.equal(updated.updatedRange, "Sheet1!A2:I2");

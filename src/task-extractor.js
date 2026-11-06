@@ -13,7 +13,7 @@ Mục tiêu: đọc message text cùng payload SeaTalk, sau đó trả về DUY 
   "task": string | null,
   "pic": string | null,
   "deadline_expression": string | null,
-  "deadline": "DD/MM/YYYY" | null,
+  "deadline": "MM/DD/YYYY" | null,
   "priority": "P0" | "P1" | "P2" | null,
   "priority_reason": "explicit_label" | "urgency_word" | "from_deadline" | "default" | null,
   "status": "TODO" | "IN PROGRESS" | "DONE" | "NOT DO" | null
@@ -36,19 +36,19 @@ ${TASK_PRIORITY_POLICY}
 Ví dụ few-shot dưới đây đều dùng reference date 2026-10-22 (Thứ Năm):
 | Message | deadline_expression | deadline | priority | priority_reason | task | status |
 |---|---|---|---|---|---|---|
-| @bot @userA 6h chiều nay document cho anh hướng dẫn deploy web nhé | 6h chiều nay | 22/10/2026 | P0 | from_deadline | Document hướng dẫn deploy web | TODO |
-| @userA fix bug login trước 9h sáng mai | trước 9h sáng mai | 23/10/2026 | P0 | from_deadline | Fix bug login | TODO |
-| @userA làm report doanh thu thứ 6 này | thứ 6 này | 23/10/2026 | P0 | from_deadline | Làm report doanh thu | TODO |
-| @userA review PR thứ 2 tuần sau | thứ 2 tuần sau | 26/10/2026 | P2 | from_deadline | Review PR | TODO |
-| @userA update dashboard trong tuần này | trong tuần này | 23/10/2026 | P0 | from_deadline | Update dashboard | TODO |
-| @userA gấp! sửa crash client | null | 22/10/2026 | P0 | urgency_word | Sửa crash client | TODO |
-| @userA viết tài liệu API, không gấp | null | 29/10/2026 | P2 | urgency_word | Viết tài liệu API | TODO |
-| @userA test build 25/10 | 25/10 | 25/10/2026 | P1 | from_deadline | Test build | TODO |
-| @userA deploy staging 3 ngày nữa | 3 ngày nữa | 25/10/2026 | P1 | from_deadline | Deploy staging | TODO |
-| @userA báo cáo cuối tháng, priority P1 | cuối tháng | 31/10/2026 | P1 | explicit_label | Báo cáo | TODO |
-| @userA làm task review onboarding, status: IN PROGRESS | null | 29/10/2026 | P2 | default | Review onboarding | IN PROGRESS |
-| @userA task review onboarding đã hoàn thành | null | 29/10/2026 | P2 | default | Review onboarding | DONE |
-| @userA task review onboarding không thực hiện | null | 29/10/2026 | P2 | default | Review onboarding | NOT DO |
+| @bot @userA 6h chiều nay document cho anh hướng dẫn deploy web nhé | 6h chiều nay | 10/22/2026 | P0 | from_deadline | Document hướng dẫn deploy web | TODO |
+| @userA fix bug login trước 9h sáng mai | trước 9h sáng mai | 10/23/2026 | P0 | from_deadline | Fix bug login | TODO |
+| @userA làm report doanh thu thứ 6 này | thứ 6 này | 10/23/2026 | P0 | from_deadline | Làm report doanh thu | TODO |
+| @userA review PR thứ 2 tuần sau | thứ 2 tuần sau | 10/26/2026 | P2 | from_deadline | Review PR | TODO |
+| @userA update dashboard trong tuần này | trong tuần này | 10/23/2026 | P0 | from_deadline | Update dashboard | TODO |
+| @userA gấp! sửa crash client | null | 10/22/2026 | P0 | urgency_word | Sửa crash client | TODO |
+| @userA viết tài liệu API, không gấp | null | 10/29/2026 | P2 | urgency_word | Viết tài liệu API | TODO |
+| @userA test build 25/10 | 25/10 | 10/25/2026 | P1 | from_deadline | Test build | TODO |
+| @userA deploy staging 3 ngày nữa | 3 ngày nữa | 10/25/2026 | P1 | from_deadline | Deploy staging | TODO |
+| @userA báo cáo cuối tháng, priority P1 | cuối tháng | 10/31/2026 | P1 | explicit_label | Báo cáo | TODO |
+| @userA làm task review onboarding, status: IN PROGRESS | null | 10/29/2026 | P2 | default | Review onboarding | IN PROGRESS |
+| @userA task review onboarding đã hoàn thành | null | 10/29/2026 | P2 | default | Review onboarding | DONE |
+| @userA task review onboarding không thực hiện | null | 10/29/2026 | P2 | default | Review onboarding | NOT DO |
 
 Không trả markdown, giải thích, câu hỏi hoặc JSON lồng trong code fence.`;
 
@@ -125,7 +125,7 @@ function parseIsoDate(value) {
 }
 
 function formatDateParts(date) {
-  return `${String(date.getUTCDate()).padStart(2, "0")}/${String(date.getUTCMonth() + 1).padStart(2, "0")}/${date.getUTCFullYear()}`;
+  return `${String(date.getUTCMonth() + 1).padStart(2, "0")}/${String(date.getUTCDate()).padStart(2, "0")}/${date.getUTCFullYear()}`;
 }
 
 function addDays(date, days) {
@@ -335,8 +335,8 @@ function normalizeDeadline(value, referenceDate = getReferenceDate(), holidayDat
 function deadlineToIso(deadline) {
   const match = String(deadline || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!match) return parseIsoDate(deadline) ? deadline : null;
-  const date = parseIsoDate(`${match[3]}-${match[2]}-${match[1]}`);
-  return date ? `${match[3]}-${match[2]}-${match[1]}` : null;
+  const date = parseIsoDate(`${match[3]}-${match[1]}-${match[2]}`);
+  return date ? `${match[3]}-${match[1]}-${match[2]}` : null;
 }
 
 function priorityFromIsoDeadline(deadline, referenceDate = getReferenceDate()) {
@@ -395,7 +395,7 @@ function parseTaskFields(content, referenceDate = getReferenceDate(), holidayDat
     : null;
   return {
     pic: normalizePic(data.pic ?? data.PIC ?? data.assignee ?? data.owner),
-    deadline: expressionDeadline || normalizeDeadline(rawDeadline, referenceDate, holidayDates) || deadlineFromPriority(priority, referenceDate),
+    deadline: expressionDeadline || normalizeDeadline(deadlineToIso(rawDeadline), referenceDate, holidayDates) || deadlineFromPriority(priority, referenceDate),
     ...(deadlineExpression ? { deadlineExpression } : {}),
     taskContent: asText(
       data.task ??

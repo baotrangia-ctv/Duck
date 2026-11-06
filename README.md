@@ -36,7 +36,7 @@ Khi nhận `message_from_bot_subscriber` (hoặc event message tương đương)
 | A | ID — số nguyên tự tăng, server tự tạo |
 | B | Task — nội dung công việc |
 | C | PIC — email người được giao |
-| D | Deadline — định dạng `DD/MM/YYYY` |
+| D | Deadline — định dạng `MM/DD/YYYY` |
 | E | Priority — theo `TaskPriorityPolicy` hiện tại |
 | F | Status — `TODO`, `IN PROGRESS`, `DONE` hoặc `NOT DO`; mặc định `TODO` |
 | G | CreatedAt — thời điểm nhận/xác nhận task |
@@ -54,7 +54,7 @@ Nếu người dùng tiếp tục @mention bot trong cùng thread, extractor nh�
 Các rule extract được tách thành file Markdown để dễ chỉnh sửa:
 
 - rules/PIC_POLICY.md — cách xác định PIC và email người gửi/người được mention.
-- rules/DEADLINE_POLICY.md — cách quy đổi ngày tương đối thành DD/MM/YYYY.
+- rules/DEADLINE_POLICY.md — cách quy đổi ngày tương đối thành MM/DD/YYYY.
 - rules/TASK_PRIORITY_POLICY.md — quy ước P0/P1/P2.
 
 Các cụm `tuần sau`/`trong tuần sau` dùng ngày làm việc hợp lệ cuối cùng của tuần kế tiếp. Mặc định thứ Bảy và Chủ Nhật là ngày nghỉ; có thể thêm ngày lễ bằng biến `HOLIDAY_DATES`, ví dụ `HOLIDAY_DATES=01/05/2026,02/09/2026`. Khi không có deadline, hệ thống ưu tiên lấy Priority để suy ra ngày: P0 là hôm nay, P1 sau 3 ngày lịch, P2 sau 7 ngày lịch; nếu không có tín hiệu Priority thì dùng P2 và deadline sau 7 ngày.

@@ -1,7 +1,7 @@
 # Deadline Extraction Policy
 
 ## Nguyên tắc chung
-- Deadline phải được trả về dưới dạng ngày chính xác theo định dạng DD/MM/YYYY.
+- Deadline phải được trả về dưới dạng ngày chính xác theo định dạng MM/DD/YYYY.
 - Dùng nội dung tin nhắn kết hợp với reference date được cung cấp theo múi giờ Asia/Ho_Chi_Minh; mọi phép cộng/trừ ngày đều tính theo reference date đó, không dùng ngày hệ thống khác.
 - Thời gian trong ngày (giờ, buổi sáng/trưa/chiều/tối/đêm) không cần giữ lại trong Sheet, chỉ giữ phần ngày. Biểu thức có mốc giờ (ví dụ "4h chiều nay", "9h sáng mai") chỉ dùng để xác định NGÀY được neo tới ("nay"/"mai"), bỏ phần giờ khi trả kết quả.
 - Khi tin nhắn nêu nhiều mốc thời gian, ưu tiên mốc được gắn nhãn deadline rõ ràng (theo sau/trước các từ như "deadline", "hạn chót", "hạn hoàn thành", "due date", "trước", "hoàn thành/hoàn tất vào ngày", "vào ngày") hơn các ngày xuất hiện ngẫu nhiên khác trong câu.
@@ -14,7 +14,7 @@
 - "đêm nay" và "tối nay" luôn neo vào ngày reference hiện tại, kể cả khi message tới sau 00:00.
 
 ## Ngày tuyệt đối / một phần
-- Định dạng số có năm (18/9/2026, 18-9-2026, 18.9.2026...): giữ nguyên, chuẩn hoá về DD/MM/YYYY.
+- Định dạng số có năm (18/9/2026, 18-9-2026, 18.9.2026...): giữ nguyên, chuẩn hoá về MM/DD/YYYY.
 - Định dạng số không có năm (18/9, 18-9): đây là mốc mơ hồ về năm, không phải cụm chỉ hướng thời gian. Nếu ngày đó đã qua trong năm hiện tại, dùng năm kế tiếp gần nhất còn ở tương lai; nếu chưa qua, dùng năm hiện tại.
 - Ngày viết bằng chữ ("18 tháng 9", "ngày 18 tháng 9 năm 2026", "September 18", "18th of September") áp dụng đúng quy tắc như định dạng số: có năm thì giữ nguyên, không có năm thì suy ra năm gần nhất còn ở tương lai.
 - "ngày 18" hoặc "18" đứng một mình (không kèm tháng) là mốc mơ hồ tương tự: dùng lần xuất hiện gần nhất của ngày 18, tính NGHIÊM NGẶT sau ngày tin nhắn. Nếu ngày 18 của tháng hiện tại đã qua hoặc trùng ngày tin nhắn, chuyển sang ngày 18 của tháng kế tiếp.
@@ -61,3 +61,5 @@ Một "ngày làm việc hợp lệ" là ngày từ Thứ Hai đến Thứ Sáu 
 ## Không đủ thông tin
 - Nếu không có biểu thức ngày/thứ/tuần/tháng, trước tiên thử lấy Priority từ nhãn P0/P1/P2 hoặc ngôn ngữ ưu tiên rõ ràng, rồi suy ra deadline theo `TASK_PRIORITY_POLICY.md`.
 - Nếu cả deadline và Priority đều không có tín hiệu đủ rõ, dùng mặc định P2 và deadline sau 7 ngày lịch.
+
+- Chat numeric input remains day-first (18/9/2026 means September 18); output is month-first.

@@ -227,3 +227,5 @@ builder can still parse if their shape is valid; handlers may validate them furt
 | task:sheet-update:updated:<updateId> | sheet_update_updated | Display-only completed card; no callback handler |
 | task:sheet-update:priority:<updateId>:P0\|P1\|P2 | sheet_update_priority | updateSheetUpdateDraft |
 | task:sheet-update:deadline:<updateId>:<value> | sheet_update_deadline | updateSheetUpdateDraft; quick-pick value is resolved by resolveDeadlineQuickPick |
+
+Task deadlines are stored and displayed as MM/DD/YYYY; Vietnamese chat input remains day-first.

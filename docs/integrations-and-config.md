@@ -147,7 +147,7 @@ deployed SeaTalk app before relying on the README flow; see [gotchas](gotchas.md
 | A | ID | Numeric max(ID)+1 |
 | B | Task | Task content |
 | C | PIC | Email |
-| D | Deadline | DD/MM/YYYY |
+| D | Deadline | MM/DD/YYYY |
 | E | Priority | P0/P1/P2 |
 | F | Status | TODO, IN PROGRESS, DONE, or NOT DO; new tasks default to TODO |
 | G | CreatedAt | ISO timestamp |
@@ -170,7 +170,7 @@ clicks and rows already in IN PROGRESS, DONE, or NOT DO do not change the Sheet 
 
 The reminder DONE button changes the current row status to DONE and refreshes UpdatedAt using
 `updateTaskIfStatus`. Repeated DONE clicks do not write. The A–I contract is unchanged.
-Reminder deadlines accept strict `dd/mm/yyyy`, `yyyy-mm-dd`, or `dd/mm` (current Vietnam year).
+Reminder deadlines accept strict `mm/dd/yyyy`, `yyyy-mm-dd`, or `dd/mm` (current Vietnam year).
 Calendar dates are compared in Asia/Ho_Chi_Minh; invalid/empty dates show
 `Chưa xác định Deadline` without failing delivery. DONE/NOT DO rows are skipped when sending
 new reminders. Repeated reminder commands intentionally send new cards; no schedule is installed.

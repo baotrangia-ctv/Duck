@@ -15,10 +15,10 @@ import {
 import { parseConfirmationButtonValue } from "../src/confirmation-routing.js";
 
 test("parseTaskFields reads and normalizes the required JSON fields", () => {
-  const result = parseTaskFields('{"pic":"an@example.com","deadline":"30/09","task":"Cập nhật dashboard","status":"DONE"}', "2026-09-19");
+  const result = parseTaskFields('{"pic":"an@example.com","deadline":"09/30/2026","task":"Cập nhật dashboard","status":"DONE"}', "2026-09-19");
   assert.deepEqual(result, {
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     taskContent: "Cập nhật dashboard",
     priority: null,
     status: "DONE",
@@ -44,10 +44,10 @@ test("status normalization accepts TODO and TO DO", () => {
 
 test("parseTaskFields resolves deadline_expression before the model deadline", () => {
   const result = parseTaskFields(
-    '{"task":"Document hướng dẫn deploy web","deadline_expression":"6h chiều nay","deadline":"29/10/2026"}',
+    '{"task":"Document hướng dẫn deploy web","deadline_expression":"6h chiều nay","deadline":"10/29/2026"}',
     "2026-10-22",
   );
-  assert.equal(result.deadline, "22/10/2026");
+  assert.equal(result.deadline, "10/22/2026");
   assert.equal(result.deadlineExpression, "6h chiều nay");
 });
 
@@ -57,8 +57,8 @@ test("LLM prompt includes the deadline expression schema, calibrated examples, a
   assert.match(EXTRACTION_PROMPT, /"TODO" \| "IN PROGRESS" \| "DONE" \| "NOT DO"/);
   assert.match(EXTRACTION_PROMPT, /message không nêu trạng thái, trả "TODO" hoặc null/);
   assert.match(EXTRACTION_PROMPT, /@bot @userA 6h chiều nay document/);
-  assert.match(EXTRACTION_PROMPT, /26\/10\/2026/);
-  assert.match(EXTRACTION_PROMPT, /31\/10\/2026/);
+  assert.match(EXTRACTION_PROMPT, /10\/26\/2026/);
+  assert.match(EXTRACTION_PROMPT, /10\/31\/2026/);
 
   const originalFetch = globalThis.fetch;
   const requests = [];
@@ -97,7 +97,7 @@ test("extractLabeledFields handles rule-based fallback", () => {
   const result = extractLabeledFields("PIC: an@example.com; deadline: 30/09; nội dung công việc: cập nhật dashboard", "2026-09-19");
   assert.deepEqual(result, {
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     taskContent: "cập nhật dashboard",
     priority: null,
     status: null,
@@ -109,7 +109,7 @@ test("rules provider keeps the message as task content without inventing fields"
   const result = await extractor.extract("Cần cập nhật dashboard trước 25/09/2026", { event_type: "message" });
   assert.deepEqual(result, {
     pic: null,
-    deadline: "25/09/2026",
+    deadline: "09/25/2026",
     taskContent: "Cập nhật dashboard",
     priority: "P2",
     status: "TODO",
@@ -144,7 +144,7 @@ test("rules provider cleans the original deadline extraction case", async () => 
   const result = await extractor.extract(text, payload);
   assert.deepEqual(result, {
     pic: "userA@example.com",
-    deadline: "22/10/2026",
+    deadline: "10/22/2026",
     taskContent: "Document hướng dẫn deploy web",
     priority: "P0",
     status: "TODO",
@@ -189,7 +189,7 @@ test("LLM task content takes precedence over the payload hint", async () => {
     });
     const result = await extractor.extract(text, payload);
     assert.equal(result.taskContent, "LLM cleaned task content");
-    assert.equal(result.deadline, "22/10/2026");
+    assert.equal(result.deadline, "10/22/2026");
     assert.equal(result.priority, "P0");
     assert.equal(result.pic, "userA@example.com");
   } finally {
@@ -236,7 +236,7 @@ test("mock LLM resolves the original case from deadline_expression when deadline
     const result = await extractor.extract(text, payload);
     assert.deepEqual(result, {
       pic: "userA@example.com",
-      deadline: "22/10/2026",
+      deadline: "10/22/2026",
       taskContent: "Document hướng dẫn deploy web",
       priority: "P0",
       status: "TODO",
@@ -272,7 +272,7 @@ test("LLM status is used only when the message explicitly names a status", async
         fields: {
           pic: "an@example.com",
           taskContent: "Cập nhật dashboard",
-          deadline: "25/09/2026",
+          deadline: "09/25/2026",
           priority: "P2",
           status: "DONE",
         },
@@ -289,18 +289,18 @@ test("LLM status is used only when the message explicitly names a status", async
 
 test("rules provider derives priority from deadline unless the user labels it", async () => {
   const cases = [
-    ["22/10/2026", "P0"],
-    ["23/10/2026", "P0"],
-    ["25/10/2026", "P1"],
-    ["27/10/2026", "P2"],
-    ["21/10/2026", "P0"],
-    ["22/10/2026", "P2", "priority: P2; "],
+    ["10/22/2026", "P0"],
+    ["10/23/2026", "P0"],
+    ["10/25/2026", "P1"],
+    ["10/27/2026", "P2"],
+    ["10/21/2026", "P0"],
+    ["10/22/2026", "P2", "priority: P2; "],
   ];
 
   for (const [deadline, expectedPriority, prefix = ""] of cases) {
     const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
     const result = await extractor.extract(
-      `${prefix}deadline: ${deadline}; nội dung công việc: kiểm tra build`,
+      `${prefix}deadline: ${deadline.slice(3, 5)}/${deadline.slice(0, 2)}/${deadline.slice(6)}; nội dung công việc: kiểm tra build`,
       { event_type: "message" },
     );
     assert.equal(result.deadline, deadline);
@@ -310,16 +310,16 @@ test("rules provider derives priority from deadline unless the user labels it", 
 
 test("rules extraction matches every deadline and task in the few-shot examples", async () => {
   const examples = [
-    ["@bot @userA 6h chiều nay document cho anh hướng dẫn deploy web nhé", "22/10/2026", "P0", "Document hướng dẫn deploy web"],
-    ["@userA fix bug login trước 9h sáng mai", "23/10/2026", "P0", "Fix bug login"],
-    ["@userA làm report doanh thu thứ 6 này", "23/10/2026", "P0", "Làm report doanh thu"],
-    ["@userA review PR thứ 2 tuần sau", "26/10/2026", "P2", "Review PR"],
-    ["@userA update dashboard trong tuần này", "23/10/2026", "P0", "Update dashboard"],
-    ["@userA gấp! sửa crash client", "22/10/2026", "P0", "Sửa crash client"],
-    ["@userA viết tài liệu API, không gấp", "29/10/2026", "P2", "Viết tài liệu API"],
-    ["@userA test build 25/10", "25/10/2026", "P1", "Test build"],
-    ["@userA deploy staging 3 ngày nữa", "25/10/2026", "P1", "Deploy staging"],
-    ["@userA báo cáo cuối tháng, priority P1", "31/10/2026", "P1", "Báo cáo"],
+    ["@bot @userA 6h chiều nay document cho anh hướng dẫn deploy web nhé", "10/22/2026", "P0", "Document hướng dẫn deploy web"],
+    ["@userA fix bug login trước 9h sáng mai", "10/23/2026", "P0", "Fix bug login"],
+    ["@userA làm report doanh thu thứ 6 này", "10/23/2026", "P0", "Làm report doanh thu"],
+    ["@userA review PR thứ 2 tuần sau", "10/26/2026", "P2", "Review PR"],
+    ["@userA update dashboard trong tuần này", "10/23/2026", "P0", "Update dashboard"],
+    ["@userA gấp! sửa crash client", "10/22/2026", "P0", "Sửa crash client"],
+    ["@userA viết tài liệu API, không gấp", "10/29/2026", "P2", "Viết tài liệu API"],
+    ["@userA test build 25/10", "10/25/2026", "P1", "Test build"],
+    ["@userA deploy staging 3 ngày nữa", "10/25/2026", "P1", "Deploy staging"],
+    ["@userA báo cáo cuối tháng, priority P1", "10/31/2026", "P1", "Báo cáo"],
   ];
 
   const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
@@ -385,50 +385,50 @@ test("payload hints extract the assigned email and normalize a natural Vietnames
   };
   assert.deepEqual(extractPayloadHints(text, payload, "2026-09-19"), {
     pic: "chung@example.com",
-    deadline: "19/09/2026",
+    deadline: "09/19/2026",
     taskContent: "Lấy snack",
     status: null,
   });
 });
 
 test("deadline normalization resolves the nearest future date from partial dates", () => {
-  assert.equal(normalizeDeadline("18/9", "2026-09-19"), "18/09/2027");
-  assert.equal(normalizeDeadline("ngày 18", "2026-09-19"), "18/10/2026");
-  assert.equal(normalizeDeadline("thứ 2 tuần sau", "2026-09-19"), "21/09/2026");
-  assert.equal(normalizeDeadline("tuần sau", "2026-09-19"), "25/09/2026");
-  assert.equal(normalizeDeadline("trong tuần sau", "2026-09-19"), "25/09/2026");
-  assert.equal(normalizeDeadline("tuần sau", "2026-09-19", "25/09/2026"), "24/09/2026");
-  assert.equal(normalizeDeadline("trong tuần này", "2026-09-19", "18/09/2026"), "17/09/2026");
+  assert.equal(normalizeDeadline("18/9", "2026-09-19"), "09/18/2027");
+  assert.equal(normalizeDeadline("ngày 18", "2026-09-19"), "10/18/2026");
+  assert.equal(normalizeDeadline("thứ 2 tuần sau", "2026-09-19"), "09/21/2026");
+  assert.equal(normalizeDeadline("tuần sau", "2026-09-19"), "09/25/2026");
+  assert.equal(normalizeDeadline("trong tuần sau", "2026-09-19"), "09/25/2026");
+  assert.equal(normalizeDeadline("tuần sau", "2026-09-19", "25/09/2026"), "09/24/2026");
+  assert.equal(normalizeDeadline("trong tuần này", "2026-09-19", "18/09/2026"), "09/17/2026");
 });
 
 test("payload hints resolve natural deadline expressions without fixed prefixes", () => {
   const cases = [
-    ["6h chiều nay document xong", "22/10/2026"],
-    ["6h chieu nay document xong", "22/10/2026"],
-    ["trước 9h sáng mai fix login", "23/10/2026"],
-    ["lúc 6h tối mai review", "23/10/2026"],
-    ["đến 17h hôm nay build", "22/10/2026"],
-    ["sáng nay chốt", "22/10/2026"],
-    ["hôm qua", "21/10/2026"],
-    ["hôm kia", "20/10/2026"],
-    ["cuối ngày", "22/10/2026"],
-    ["EOD", "22/10/2026"],
-    ["COB", "22/10/2026"],
-    ["cuối tuần", "25/10/2026"],
-    ["đầu tuần sau", "26/10/2026"],
-    ["giữa tuần sau", "28/10/2026"],
-    ["cuối tháng", "31/10/2026"],
-    ["cuoi thang", "31/10/2026"],
-    ["dau thang sau", "01/11/2026"],
-    ["3 ngày nữa", "25/10/2026"],
-    ["sau 2 tuần", "05/11/2026"],
-    ["sau 1 tháng", "22/11/2026"],
-    ["từ ngày 20 đến 25/10", "25/10/2026"],
-    ["20-25/10", "25/10/2026"],
-    ["thứ 6 này", "23/10/2026"],
-    ["t6 tuan sau", "30/10/2026"],
-    ["sau 3 ngay", "25/10/2026"],
-    ["ngày mai", "23/10/2026"],
+    ["6h chiều nay document xong", "10/22/2026"],
+    ["6h chieu nay document xong", "10/22/2026"],
+    ["trước 9h sáng mai fix login", "10/23/2026"],
+    ["lúc 6h tối mai review", "10/23/2026"],
+    ["đến 17h hôm nay build", "10/22/2026"],
+    ["sáng nay chốt", "10/22/2026"],
+    ["hôm qua", "10/21/2026"],
+    ["hôm kia", "10/20/2026"],
+    ["cuối ngày", "10/22/2026"],
+    ["EOD", "10/22/2026"],
+    ["COB", "10/22/2026"],
+    ["cuối tuần", "10/25/2026"],
+    ["đầu tuần sau", "10/26/2026"],
+    ["giữa tuần sau", "10/28/2026"],
+    ["cuối tháng", "10/31/2026"],
+    ["cuoi thang", "10/31/2026"],
+    ["dau thang sau", "11/01/2026"],
+    ["3 ngày nữa", "10/25/2026"],
+    ["sau 2 tuần", "11/05/2026"],
+    ["sau 1 tháng", "11/22/2026"],
+    ["từ ngày 20 đến 25/10", "10/25/2026"],
+    ["20-25/10", "10/25/2026"],
+    ["thứ 6 này", "10/23/2026"],
+    ["t6 tuan sau", "10/30/2026"],
+    ["sau 3 ngay", "10/25/2026"],
+    ["ngày mai", "10/23/2026"],
   ];
 
   for (const [message, expected] of cases) {
@@ -443,33 +443,33 @@ test("payload hints resolve natural deadline expressions without fixed prefixes"
 test("payload hints parse a natural deadline revision for Sheet updates", () => {
   assert.equal(
     extractPayloadHints("Đổi deadline sang thứ 2 tuần sau", {}, "2026-09-22").deadline,
-    "28/09/2026",
+    "09/28/2026",
   );
   assert.equal(
     extractPayloadHints("Đổi deadline task #18 sang thứ 2 tuần sau", {}, "2026-09-22").deadline,
-    "28/09/2026",
+    "09/28/2026",
   );
 });
 
 test("priority maps to a deadline when no explicit date is available", () => {
-  assert.equal(deadlineFromPriority("P0", "2026-09-19"), "19/09/2026");
-  assert.equal(deadlineFromPriority("P1", "2026-09-19"), "22/09/2026");
-  assert.equal(deadlineFromPriority("P2", "2026-09-19"), "26/09/2026");
-  assert.equal(extractLabeledFields("priority: P1; nội dung công việc: cập nhật dashboard", "2026-09-19").deadline, "22/09/2026");
+  assert.equal(deadlineFromPriority("P0", "2026-09-19"), "09/19/2026");
+  assert.equal(deadlineFromPriority("P1", "2026-09-19"), "09/22/2026");
+  assert.equal(deadlineFromPriority("P2", "2026-09-19"), "09/26/2026");
+  assert.equal(extractLabeledFields("priority: P1; nội dung công việc: cập nhật dashboard", "2026-09-19").deadline, "09/22/2026");
 });
 
 test("rules provider infers urgent priority and today's deadline", async () => {
   const extractor = createTaskExtractor({ provider: "rules" });
   const result = await extractor.extract("Làm gấp giúp anh tối ưu client", { event_type: "message" });
   assert.equal(result.priority, "P0");
-  const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+  const today = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Ho_Chi_Minh", month: "2-digit", day: "2-digit", year: "numeric" }).format(new Date());
   assert.equal(result.deadline, today);
 });
 
 test("payload hints read a date introduced by a completion phrase", () => {
   const text = "mình sẽ hoàn thành báo cáo vào ngày 18/9";
   const payload = { event: { sender: { email: "sender@example.com" }, message: { text: { plain_text: text, mentioned_list: [] } } } };
-  assert.equal(extractPayloadHints(text, payload, "2026-09-19").deadline, "18/09/2027");
+  assert.equal(extractPayloadHints(text, payload, "2026-09-19").deadline, "09/18/2027");
 });
 
 test("payload hints assign self-owned tasks to the sender email", () => {
@@ -486,7 +486,7 @@ test("payload hints assign self-owned tasks to the sender email", () => {
     },
   };
   assert.equal(extractPayloadHints(text, payload, "2026-09-19").pic, "sender@example.com");
-  assert.equal(extractPayloadHints(text, payload, "2026-09-19").deadline, "18/10/2026");
+  assert.equal(extractPayloadHints(text, payload, "2026-09-19").deadline, "10/18/2026");
 });
 
 test("payload hints recognize an explicit self-assignment", () => {
@@ -506,7 +506,7 @@ test("payload hints support the actual SeaTalk event.email and text.content shap
   };
   assert.deepEqual(extractPayloadHints(text, payload, "2026-09-19"), {
     pic: "giabao.tran@garena.vn",
-    deadline: "21/09/2026",
+    deadline: "09/21/2026",
     taskContent: "Optimize xong client performance của SAP",
     status: null,
   });
@@ -534,7 +534,7 @@ test("payload hints choose the mentioned assignee from the actual group-chat sha
   };
   assert.deepEqual(extractPayloadHints(text, payload, "2026-09-19"), {
     pic: "chunganh.nguyenthi_ctv@garena.vn",
-    deadline: "21/09/2026",
+    deadline: "09/21/2026",
     taskContent: "Optimize xong client performance của Dig",
     status: null,
   });
@@ -545,7 +545,7 @@ test("task row follows the Google Sheet A-I contract", () => {
     id: 7,
     task: "Cập nhật dashboard",
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
     status: "IN PROGRESS",
     createdAt: "2026-09-19T08:00:00.000Z",
@@ -555,7 +555,7 @@ test("task row follows the Google Sheet A-I contract", () => {
     7,
     "Cập nhật dashboard",
     "an@example.com",
-    "30/09/2026",
+    "09/30/2026",
     "P1",
     "IN PROGRESS",
     "2026-09-19T08:00:00.000Z",
@@ -597,7 +597,7 @@ test("rules extractor preserves draft context when a user only changes the deadl
       fields: {
         pic: "an@example.com",
         taskContent: "Cập nhật dashboard",
-        deadline: "25/09/2026",
+        deadline: "09/25/2026",
         priority: "P2",
         status: "IN PROGRESS",
       },
@@ -606,7 +606,7 @@ test("rules extractor preserves draft context when a user only changes the deadl
   });
   assert.deepEqual(result, {
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     taskContent: "Cập nhật dashboard",
     priority: "P2",
     status: "IN PROGRESS",
@@ -623,7 +623,7 @@ test("rules extractor changes only priority when a user only changes priority", 
       fields: {
         pic: "an@example.com",
         taskContent: "Cập nhật dashboard",
-        deadline: "25/09/2026",
+        deadline: "09/25/2026",
         priority: "P2",
         status: "IN PROGRESS",
       },
@@ -632,7 +632,7 @@ test("rules extractor changes only priority when a user only changes priority", 
   });
   assert.deepEqual(result, {
     pic: "an@example.com",
-    deadline: "25/09/2026",
+    deadline: "09/25/2026",
     taskContent: "Cập nhật dashboard",
     priority: "P1",
     status: "IN PROGRESS",
@@ -649,7 +649,7 @@ test("rules extractor accepts deadline là Thứ 2 without resetting other field
       fields: {
         pic: "an@example.com",
         taskContent: "Cập nhật dashboard",
-        deadline: "25/09/2026",
+        deadline: "09/25/2026",
         priority: "P1",
         status: "IN PROGRESS",
       },
@@ -658,7 +658,7 @@ test("rules extractor accepts deadline là Thứ 2 without resetting other field
   });
   assert.deepEqual(result, {
     pic: "an@example.com",
-    deadline: "21/09/2026",
+    deadline: "09/21/2026",
     taskContent: "Cập nhật dashboard",
     priority: "P1",
     status: "IN PROGRESS",
@@ -678,7 +678,7 @@ test("SeaTalk client sends a confirmation card to a single-chat recipient", asyn
   await client.sendConfirmation({ employeeCode: "517816" }, {
     task: "Cập nhật dashboard",
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
   }, "task:confirm:draft-1");
 
@@ -696,7 +696,7 @@ test("SeaTalk client sends a confirmation card to a single-chat recipient", asyn
     },
   });
   assert.match(body.message.interactive_message.elements[1].description.text, /\*\*PIC:\*\* an@example.com/);
-  assert.match(body.message.interactive_message.elements[1].description.text, /\*\*Deadline:\*\* 30\/09\/2026/);
+  assert.match(body.message.interactive_message.elements[1].description.text, /\*\*Deadline:\*\* 09\/30\/2026/);
   assert.equal(body.message.interactive_message.elements[1].description.format, 1);
   assert.equal(buildConfirmationMessage({ task: "x" }, "v").tag, "interactive_message");
 });
@@ -752,7 +752,7 @@ test("SeaTalk builds a confirmed card with only the final button", () => {
   const message = buildConfirmedMessage({
     pic: "an@example.com",
     task: "Cập nhật dashboard",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
   }, "draft-1");
   const elements = message.interactive_message.elements;
@@ -843,7 +843,7 @@ test("SeaTalk sends a TODO assignment card and replaces it with an acknowledged 
     taskId: 42,
     task: "Cập nhật dashboard",
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
   });
 
@@ -857,7 +857,7 @@ test("SeaTalk sends a TODO assignment card and replaces it with an acknowledged 
     taskId: 42,
     task: "Cập nhật dashboard",
     pic: "an@example.com",
-    deadline: "30/09/2026",
+    deadline: "09/30/2026",
     priority: "P1",
     status: "IN PROGRESS",
   });
@@ -874,4 +874,11 @@ test("SeaTalk sends a TODO assignment card and replaces it with an acknowledged 
   });
   await client.sendSingleChat("pic-code", message);
   assert.equal(JSON.parse(requests[0].options.body).message.tag, "interactive_message");
+});
+
+test("chat dates remain day-first while model output is month-first", () => {
+  assert.equal(normalizeDeadline("5/6/2026", "2026-01-01"), "06/05/2026");
+  assert.equal(normalizeDeadline("18/9/2026", "2026-01-01"), "09/18/2026");
+  assert.equal(parseTaskFields('{"deadline":"05/06/2026"}').deadline, "05/06/2026");
+  assert.equal(parseTaskFields('{"deadline":"02/30/2026"}').deadline, null);
 });
