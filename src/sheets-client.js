@@ -9,12 +9,14 @@ function normalizeSpreadsheetId(value) {
 class SheetsClient {
   constructor({
     spreadsheetId = "",
+    spreadsheetLabel = "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID",
     sheetName = "Sheet1",
     range = "A:I",
     tokenProvider = null,
     fetchImpl = (...args) => fetch(...args),
     now = Date.now,
   } = {}) {
+    this.spreadsheetLabel = spreadsheetLabel;
     this.spreadsheetId = normalizeSpreadsheetId(spreadsheetId);
     this.sheetName = sheetName;
     this.range = range;
@@ -64,7 +66,7 @@ class SheetsClient {
       return new Error(`Chưa truy cập được Google Sheet. Hãy share Sheet cho ${email} với quyền Editor.`);
     }
     if (status === 404) {
-      return new Error("Không tìm thấy Google Sheet. Kiểm tra GOOGLE_SHEETS_SPREADSHEET_ID và quyền share.");
+      return new Error(`Không tìm thấy Google Sheet. Kiểm tra ${this.spreadsheetLabel} và quyền share.`);
     }
     return new Error(`Google Sheets HTTP ${status}`);
   }

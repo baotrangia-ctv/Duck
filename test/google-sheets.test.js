@@ -35,7 +35,7 @@ test("403 maps to a share instruction and marks the service account unauthorized
 
 test("404 maps to an actionable spreadsheet ID message", async () => {
   const client = clientWithResponse(404);
-  await assert.rejects(client.readValues("Sheet1!A2:I"), /Không tìm thấy Google Sheet\. Kiểm tra GOOGLE_SHEETS_SPREADSHEET_ID và quyền share\./);
+  await assert.rejects(client.readValues("Sheet1!A2:I"), /Không tìm thấy Google Sheet\. Kiểm tra TASKS_GOOGLE_SHEETS_SPREADSHEET_ID và quyền share\./);
 });
 
 test("sheet access results are cached for 60 seconds", async () => {

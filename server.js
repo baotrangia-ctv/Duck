@@ -139,8 +139,8 @@ const tasksBot = {
 const feedbackBot = {
   id: "feedback", signingSecret: feedbackConfig.signingSecret, enabled: feedbackConfig.enabled,
   writeEnabled: feedbackConfig.writeEnabled,
-  seatalk: new SeaTalkClient({ appId: feedbackConfig.appId, appSecret: feedbackConfig.appSecret }),
-  sheets: new FeedbackSheetsClient({ spreadsheetId: feedbackConfig.spreadsheetId, sheetName: feedbackConfig.sheetName, tokenProvider: googleTokenProvider }),
+  seatalk: new SeaTalkClient({ appId: feedbackConfig.appId, appSecret: feedbackConfig.appSecret, baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io" }),
+  sheets: new FeedbackSheetsClient({ spreadsheetLabel: "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", spreadsheetId: feedbackConfig.spreadsheetId, sheetName: feedbackConfig.sheetName, tokenProvider: googleTokenProvider }),
   extractor: createFeedbackExtractor({
     provider: feedbackConfig.provider, chatflowUrl, chatflowToken,
     compassBaseUrl: process.env.COMPASS_BASE_URL || "https://compass.llm.shopee.io/compass-api/v1",

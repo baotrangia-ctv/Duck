@@ -53,3 +53,9 @@ test("feedback free text neutralizes all formula prefixes", () => {
     assert.deepEqual(row.slice(7), ["P2", "OPEN"]);
   }
 });
+
+
+test("feedback 404 names its own spreadsheet variable", async () => {
+  const client = new FeedbackSheetsClient({ spreadsheetId: "fake", spreadsheetLabel: "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", tokenProvider: { isConfigured: () => true, getAccessToken: async () => "fake" }, fetchImpl: async () => ({ ok: false, status: 404 }) });
+  await assert.rejects(client.readValues("A:I"), /Kiểm tra FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID/);
+});
