@@ -89,3 +89,5 @@ The evaluator reports exact-match accuracy for deadline, priority, and task. --d
 only mismatched cases and fields. Add a fixture object with message, deadline, priority, and
 task expectations. Keep the evaluator reference date in mind when using relative expressions.
 Provider values other than rules may call configured external LLM services.
+
+Provider deadlines: valid strict `MM/DD/YYYY` takes precedence (for example, `05/10/2026` means May 10). Otherwise the raw value is parsed as day-first or relative input, including `25/10/2026`, `25/10` and Vietnamese relative phrases. Output remains `MM/DD/YYYY`.

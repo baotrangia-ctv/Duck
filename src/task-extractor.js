@@ -395,7 +395,7 @@ function parseTaskFields(content, referenceDate = getReferenceDate(), holidayDat
     : null;
   return {
     pic: normalizePic(data.pic ?? data.PIC ?? data.assignee ?? data.owner),
-    deadline: expressionDeadline || normalizeDeadline(deadlineToIso(rawDeadline), referenceDate, holidayDates) || deadlineFromPriority(priority, referenceDate),
+    deadline: expressionDeadline || normalizeDeadline(deadlineToIso(rawDeadline) || rawDeadline, referenceDate, holidayDates) || deadlineFromPriority(priority, referenceDate),
     ...(deadlineExpression ? { deadlineExpression } : {}),
     taskContent: asText(
       data.task ??

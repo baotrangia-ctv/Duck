@@ -882,3 +882,14 @@ test("chat dates remain day-first while model output is month-first", () => {
   assert.equal(parseTaskFields('{"deadline":"05/06/2026"}').deadline, "05/06/2026");
   assert.equal(parseTaskFields('{"deadline":"02/30/2026"}').deadline, null);
 });
+
+
+test("provider deadlines retain day-first, ISO and relative input with strict US precedence", () => {
+  for (const [deadline, expected] of [
+    ["25/10/2026", "10/25/2026"], ["25/10", "10/25/2026"],
+    ["10/25/2026", "10/25/2026"], ["2026-10-25", "10/25/2026"],
+    ["ngày mai", "10/23/2026"], ["05/10/2026", "05/10/2026"],
+  ]) {
+    assert.equal(parseTaskFields(JSON.stringify({ deadline, priority: "P2" }), "2026-10-22").deadline, expected, deadline);
+  }
+});

@@ -63,3 +63,5 @@ Một "ngày làm việc hợp lệ" là ngày từ Thứ Hai đến Thứ Sáu 
 - Nếu cả deadline và Priority đều không có tín hiệu đủ rõ, dùng mặc định P2 và deadline sau 7 ngày lịch.
 
 - Chat numeric input remains day-first (18/9/2026 means September 18); output is month-first.
+
+Provider deadlines: valid strict `MM/DD/YYYY` takes precedence (for example, `05/10/2026` means May 10). Otherwise the raw value is parsed as day-first or relative input, including `25/10/2026`, `25/10` and Vietnamese relative phrases. Output remains `MM/DD/YYYY`.
