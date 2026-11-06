@@ -15,7 +15,7 @@ function declaration(name) {
   return end < 0 ? tail : tail.slice(0, end + 1);
 }
 
-function setup() {
+function setup(flowOptions = {}) {
   const messages = [], packets = [], sent = [], redrawn = [], writes = [];
   const context = {
     id: "feedback", enabled: true, signingSecret: "feedback-fake", writeEnabled: true,
@@ -36,7 +36,7 @@ function setup() {
   };
   const names = ["getHeader", "signaturesMatch", "toIsoTime", "parseSeaTalkEvent", "initialProcessingState", "addMessage", "findTaskRecord", "updateProcessing", "handleWebhook", "hasInvalidOrigin"];
   const api = runInNewContext(names.map(declaration).join("\n") + `\n({ ${names.join(",")} })`, globals);
-  globals.feedbackFlow = createFeedbackFlow(context, { updateProcessing: api.updateProcessing });
+  globals.feedbackFlow = createFeedbackFlow(context, { updateProcessing: api.updateProcessing, ...flowOptions });
   const routeSource = source.slice(source.indexOf("const server = createServer("), source.indexOf("server.listen("));
   const route = runInNewContext(routeSource + "\nserver", {
     ...globals, ...api, URL, authorizeRequest, isSameOrigin,
@@ -175,5 +175,34 @@ test("message history caps each bot independently and keeps combined newest-firs
     assert.equal(response.data.messages.length, 101);
     await s.route({ method: "DELETE", url: "/api/messages", role: "owner", headers: { host: "localhost" } }, {});
     assert.equal(s.messages.length, 0);
+  }
+});
+
+
+test("feedback drafts expire on message and click activity and release records", async () => {
+  let now = 0;
+  const s = setup({ now: () => now });
+  for (let i = 0; i < 5; i++) await s.webhook(mention(`draft-${i}`));
+  const old = [...s.globals.feedbackFlow.drafts.values()];
+  now = 24 * 60 * 60 * 1000;
+  await s.webhook(click(`fb:confirm:${old[0].draftId}`));
+  assert.equal(s.globals.feedbackFlow.drafts.size, 0);
+  assert.ok(old.every((draft) => !draft.record));
+  assert.match(s.sent.at(-1).card.text.content, /không còn tồn tại/);
+  await s.webhook(mention("new"));
+  const draft = [...s.globals.feedbackFlow.drafts.values()][0];
+  await s.webhook(click(`fb:confirm:${draft.draftId}`));
+  now += 9 * 60 * 1000;
+  await s.webhook(click(`fb:confirm:${draft.draftId}`));
+  assert.equal(s.writes.length, 1);
+  assert.equal(s.globals.feedbackFlow.drafts.size, 1);
+  now += 60 * 1000;
+  await s.webhook(mention("after-retention"));
+  assert.equal(s.globals.feedbackFlow.drafts.size, 1);
+  assert.equal(draft.record, undefined);
+  for (let i = 0; i < 10; i++) {
+    now += 24 * 60 * 60 * 1000;
+    await s.webhook(mention(`later-${i}`));
+    assert.equal(s.globals.feedbackFlow.drafts.size, 1);
   }
 });

@@ -249,3 +249,5 @@ Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and form
 `src/sheet-text.js` prefixes formula/control starts (`=`, `+`, `-`, `@`, tab, CR) with a single quote for USER_ENTERED. Feedback text columns and Task text are protected; numeric IDs, date cells and fixed defaults retain their types. References retain newlines.
 
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
+
+Feedback drafts expire after 24 hours; written drafts remain for 10 minutes so repeated confirmations redraw without appending. Message/click activity prunes expired entries and releases record/payload references; no background timer is used. In-flight clicks/writes finish before pruning.

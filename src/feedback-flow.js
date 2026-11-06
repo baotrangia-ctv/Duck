@@ -10,7 +10,21 @@ function shouldProcessFeedback(record) {
   ].includes(record.parsed.eventType);
 }
 
-function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
+const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+const WRITTEN_RETENTION_MS = 10 * 60 * 1000;
+
+function createFeedbackFlow(context, { updateProcessing, drafts = new Map(), now = Date.now }) {
+  function prune() {
+    const time = Number(now());
+    for (const [id, draft] of drafts) {
+      const written = draft.writtenAt != null;
+      const expiresAt = written ? draft.writtenAt + WRITTEN_RETENTION_MS : draft.retainedAt + DRAFT_TTL_MS;
+      if (!draft.pendingClicks && draft.state !== "writing" && time >= expiresAt) {
+        drafts.delete(id);
+        delete draft.record;
+      }
+    }
+  }
   const target = (record) => ({ groupId: record.parsed.groupId, threadId: record.parsed.threadId, employeeCode: record.parsed.employeeCode });
   async function reply(record, text) {
     if (!context.seatalk.isConfigured()) return;
@@ -27,6 +41,7 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
     updateProcessing(draft.record, { confirmation: { status: completed ? "confirmed" : "sent", messageId: draft.messageId, error: "" } });
   }
   async function processMessage(record, { skipSheet = false } = {}) {
+    prune();
     if (!shouldProcessFeedback(record)) return;
     updateProcessing(record, { extraction: { status: "processing" } });
     try {
@@ -41,7 +56,7 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
         name: String(record.parsed.email || "").trim().toLowerCase(),
         creatorEmail: record.parsed.email, creatorEmployeeCode: record.parsed.employeeCode,
         creatorSeatalkId: record.parsed.seatalkId || record.parsed.senderId,
-        state: "draft", queue: Promise.resolve(),
+        state: "draft", retainedAt: Number(now()), pendingClicks: 0, queue: Promise.resolve(),
       };
       updateProcessing(record, { extraction: { status: "extracted", ...fields, name: draft.name, createdAt: feedbackDate(draft.createdAt), priority: "P2", taskStatus: "OPEN" }, confirmation: { draftId: draft.draftId }, sheet: { status: skipSheet ? "skipped" : "awaiting_confirmation" } });
       if (skipSheet) {
@@ -93,6 +108,7 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
       const result = await context.sheets.appendFeedback(draft);
       draft.no = result.no;
       draft.state = "written";
+      draft.writtenAt = Number(now());
       updateProcessing(draft.record, { extraction: { no: result.no }, sheet: { status: "written", ...result, error: "" } });
     } catch (error) {
       draft.state = "draft";
@@ -104,6 +120,7 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
     await redraw(draft, true);
   }
   async function handleClick(record) {
+    prune();
     const action = parseFeedbackButtonValue(record.parsed.buttonValue);
     if (!action) return;
     const draft = drafts.get(action.draftId);
@@ -112,9 +129,10 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map() }) {
       await reply(record, "Chỉ người gửi góp ý ban đầu mới được chọn loại hoặc xác nhận.");
       return;
     }
+    draft.pendingClicks += 1;
     const operation = draft.queue.then(() => applyClick(action, draft, record)).catch((error) => {
       updateProcessing(draft.record, { confirmation: { status: "failed", error: error.message } });
-    });
+    }).finally(() => { draft.pendingClicks -= 1; });
     draft.queue = operation;
     return operation;
   }
