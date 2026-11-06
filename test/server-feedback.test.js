@@ -156,3 +156,24 @@ test("HTTP feedback aliases return 503 when disabled while task callback still a
   await s.route({ method: "POST", url: "/api/feedback/test-message", role: "owner", headers: { host: "localhost", origin: "https://other.invalid" } }, response);
   assert.equal(response.status, 403);
 });
+
+
+test("message history caps each bot independently and keeps combined newest-first snapshots", async () => {
+  for (const [quiet, busy] of [["feedback", "tasks"], ["tasks", "feedback"]]) {
+    const s = setup();
+    const contexts = { tasks: s.globals.tasksBot, feedback: s.context };
+    const first = s.api.addMessage(mention("quiet"), undefined, contexts[quiet]).record;
+    for (let i = 0; i < 105; i++) s.api.addMessage(mention(`busy-${i}`), undefined, contexts[busy]);
+    assert.equal(s.messages.filter((r) => r.bot === busy).length, 100);
+    assert.ok(s.messages.includes(first));
+    assert.equal(s.messages[0].id, "busy-104");
+    assert.equal(s.api.addMessage(mention("quiet"), undefined, contexts[quiet]).duplicate, true);
+    s.api.updateProcessing(first, { sheet: { status: "written" } });
+    assert.equal(s.messages.at(-1).processing.sheet.status, "written");
+    const response = {};
+    await s.route({ method: "GET", url: "/api/messages", role: "viewer", headers: { host: "localhost" } }, response);
+    assert.equal(response.data.messages.length, 101);
+    await s.route({ method: "DELETE", url: "/api/messages", role: "owner", headers: { host: "localhost" } }, {});
+    assert.equal(s.messages.length, 0);
+  }
+});

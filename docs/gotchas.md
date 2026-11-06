@@ -86,7 +86,7 @@ Ordered roughly by blast radius.
 
 ## Most application state disappears on restart
 
-- **What:** messages is capped at 100; sessions, tasks, drafts, Sheet message references,
+- **What:** messages is capped at 100 per bot; sessions, tasks, drafts, Sheet message references,
   pending clarifications, and SSE clients are process-local. Most maps have no eviction.
 - **Why:** Old cards may point to missing drafts; quoted message IDs may no longer resolve.
   DELETE /api/messages clears only the visible message array, not sessions or drafts.
@@ -120,7 +120,7 @@ Ordered roughly by blast radius.
   deduplication searches only the retained messages array; a duplicate is retried only when
   the saved record has sheet.status=failed and writes are enabled.
 - **Why:** appendQueue protects one GoogleSheetsClient instance, not multiple server processes.
-  Once an event record is evicted from the 100-message array, the same event may be processed
+  Once an event record is evicted from the per-bot 100-message history, the same event may be processed
   again without the duplicate-retry check.
 - **Where:** src/google-sheets.js appendQueue/nextTaskId/appendTask; server.js addMessage and
   handleWebhook.
@@ -233,7 +233,7 @@ Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and form
   the fail-closed unwritten-task identity predicate, so only the original sender can act.
   Missing sender email blocks the Sheet write even when employee_code authorizes the click.
 - feedbackDrafts and dedupe records disappear on restart. Ask senders to submit unconfirmed
-  reports again after deployment. History is capped at 100 across both bots and DELETE clears
+  reports again after deployment. History is capped at 100 per bot and DELETE clears
   both tabs, but neither operation clears drafts. No durable exactly-once guarantee exists.
 - A successful write followed by failed card update stays written; retrying Confirm redraws
   without appending. An uncertain append transport outcome must be checked against the Sheet

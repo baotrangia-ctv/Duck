@@ -389,7 +389,12 @@ function addMessage(payload, receivedAt = new Date().toISOString(), context = ta
   };
 
   messages.unshift(record);
-  if (messages.length > maxMessages) messages.length = maxMessages;
+  let retained = 0;
+  for (let index = 0; index < messages.length; index += 1) {
+    if ((messages[index].bot || "tasks") === context.id && ++retained > maxMessages) {
+      messages.splice(index--, 1);
+    }
+  }
   broadcast({ type: "message", message: record });
   return { record, duplicate: false };
 }
