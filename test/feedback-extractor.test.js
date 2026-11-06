@@ -44,3 +44,14 @@ test("optional providers use shared settings, closed enums and safe rules fallba
   }
   assert.equal(createFeedbackExtractor({ provider: "compass" }).provider, "rules");
 });
+
+
+test("Vietnamese rules preserve accents, NFC and Unicode token boundaries", () => {
+  assert.equal(extractFeedback("LỢI ÍCH").type, "IMPROVEMENT");
+  assert.equal(extractFeedback("lỗi".normalize("NFD")).type, "BUG");
+  assert.equal(extractFeedback("giặt").category, "OTHER");
+  assert.equal(extractFeedback("đerroré").type, "IMPROVEMENT");
+  assert.equal(extractFeedback("đuié").category, "OTHER");
+  assert.equal(extractFeedback("bi loi, game bi giat").category, "PERFORMANCE");
+  assert.equal(extractFeedback("bi loi, game bi giat").type, "BUG");
+});

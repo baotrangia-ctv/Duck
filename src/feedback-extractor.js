@@ -4,24 +4,30 @@ import { stripLeadingMentions } from "./message-mentions.js";
 const FEEDBACK_POLICY = readFileSync(new URL("../rules/FEEDBACK_POLICY.md", import.meta.url), "utf8").trim();
 const CATEGORIES = ["PERFORMANCE", "SCRIPTING", "PHYSICS", "UI/UX", "GAMEPLAY", "TOOL", "BUILD", "VFX", "DOCUMENT", "OTHER"];
 const TYPES = ["BUG", "IMPROVEMENT", "FEATURE REQUEST"];
+function keywords(alternatives) {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives})(?![\\p{L}\\p{N}])`, "u");
+}
+
 const categoryRules = [
-  /\b(lag|fps|performance|memory|hieu nang|giat|bo nho)\b/,
-  /\b(script|scripting|api|lua|kich ban)\b/,
-  /\b(physics|collision|gravity|vat ly|va cham|trong luc)\b/,
-  /\b(ui|ux|interface|layout|giao dien|bo cuc)\b/,
-  /\b(gameplay|balance|mechanic|mechanics|can bang|loi choi)\b/,
-  /\b(tool|editor|cong cu|trinh chinh sua)\b/,
-  /\b(build|compile|package|bien dich|dong goi)\b/,
-  /\b(vfx|effect|effects|particle|particles|hieu ung)\b/,
-  /\b(document|documentation|tutorial|tai lieu|huong dan)\b/,
+  keywords("lag|fps|performance|memory|hiệu năng|giật|bộ nhớ|hieu nang|bi giat|bo nho"),
+  keywords("script|scripting|api|lua|kịch bản|kich ban"),
+  keywords("physics|collision|gravity|vật lý|va chạm|trọng lực|vat ly|va cham|trong luc"),
+  keywords("ui|ux|interface|layout|giao diện|bố cục|giao dien|bo cuc"),
+  keywords("gameplay|balance|mechanic|mechanics|cân bằng|lối chơi|can bang|loi choi"),
+  keywords("tool|editor|công cụ|trình chỉnh sửa|cong cu|trinh chinh sua"),
+  keywords("build|compile|package|biên dịch|đóng gói|bien dich|dong goi"),
+  keywords("vfx|effect|effects|particle|particles|hiệu ứng|hieu ung"),
+  keywords("document|documentation|tutorial|tài liệu|hướng dẫn|tai lieu|huong dan"),
 ];
+const bugRule = keywords("bug|error|crash|broken|lỗi|hỏng|không hoạt động|bi loi|khong hoat dong");
+const featureRule = keywords("feature request|new feature|add|thêm|tính năng mới|đề xuất tính năng|them|tinh nang moi|de xuat tinh nang");
 
 function extractFeedback(text, payload = {}) {
   const description = stripLeadingMentions(text, payload);
-  const normalized = description.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d").toLowerCase();
+  const normalized = description.normalize("NFC").toLocaleLowerCase("vi-VN");
   const index = categoryRules.findIndex((rule) => rule.test(normalized));
-  const type = /\b(bug|error|crash|broken|loi|hong|khong hoat dong)\b/.test(normalized) ? "BUG"
-    : /\b(feature request|new feature|add|them|tinh nang moi|de xuat tinh nang)\b/.test(normalized) ? "FEATURE REQUEST" : "IMPROVEMENT";
+  const type = bugRule.test(normalized) ? "BUG"
+    : featureRule.test(normalized) ? "FEATURE REQUEST" : "IMPROVEMENT";
   const references = [...new Set(description.match(/https?:\/\/[^\s<>"']+/gi) || [])]
     .map((url) => url.replace(/[.,;!?)}\]]+$/, ""));
   return { description, category: CATEGORIES[index < 0 ? 9 : index], type, references };
