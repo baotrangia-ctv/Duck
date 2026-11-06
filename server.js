@@ -3,6 +3,9 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
+import { createFeedbackFlow, shouldProcessFeedback } from "./src/feedback-flow.js";
+import { createFeedbackExtractor } from "./src/feedback-extractor.js";
+import { FeedbackSheetsClient } from "./src/feedback-sheets.js";
 import { feedbackConfiguration } from "./src/feedback-config.js";
 import { createTaskExtractor, extractPayloadHints } from "./src/task-extractor.js";
 import { GoogleSheetsClient } from "./src/google-sheets.js";
@@ -132,6 +135,20 @@ const tasksBot = {
   id: "tasks", seatalk, signingSecret, sheets: googleSheets, extractor: taskExtractor,
   writeEnabled: googleSheetsWriteEnabled,
 };
+
+const feedbackBot = {
+  id: "feedback", signingSecret: feedbackConfig.signingSecret, enabled: feedbackConfig.enabled,
+  writeEnabled: feedbackConfig.writeEnabled,
+  seatalk: new SeaTalkClient({ appId: feedbackConfig.appId, appSecret: feedbackConfig.appSecret }),
+  sheets: new FeedbackSheetsClient({ spreadsheetId: feedbackConfig.spreadsheetId, sheetName: feedbackConfig.sheetName, tokenProvider: googleTokenProvider }),
+  extractor: createFeedbackExtractor({
+    provider: feedbackConfig.provider, chatflowUrl, chatflowToken,
+    compassBaseUrl: process.env.COMPASS_BASE_URL || "https://compass.llm.shopee.io/compass-api/v1",
+    compassApiKey: process.env.COMPASS_API_KEY || "", compassModel: process.env.COMPASS_MODEL || "compass-max",
+  }),
+};
+const feedbackDrafts = new Map();
+const feedbackFlow = createFeedbackFlow(feedbackBot, { updateProcessing, drafts: feedbackDrafts });
 
 const authAllowlist = createAllowlist({
   path: resolve(root, process.env.AUTH_ALLOWLIST_PATH || ".auth/allowlist.json"),
@@ -386,7 +403,7 @@ function updateProcessing(record, patch) {
     sheet: { ...current.sheet, ...(patch.sheet || {}) },
     confirmation: { ...current.confirmation, ...(patch.confirmation || {}) },
   };
-  broadcast({ type: "processing", id: record.id, processing: record.processing });
+  broadcast({ type: "processing", id: record.id, bot: record.bot || "tasks", processing: record.processing });
 }
 
 function conversationKey(parsed) {
@@ -1411,6 +1428,10 @@ function shouldProcessMessage(record) {
 }
 
 async function handleWebhook(request, response, context = tasksBot) {
+  if (context.id === "feedback" && !context.enabled) {
+    sendJson(response, 503, { ok: false, error: "Bot góp ý chưa được cấu hình." });
+    return;
+  }
   const report = (status, outcome, eventType = "unknown", details = {}) => {
     const safeEventType = typeof eventType === "string" && /^[a-z_]{1,80}$/.test(eventType) ? eventType : "unknown";
     console.info("SeaTalk webhook:", JSON.stringify({ status, outcome, eventType: safeEventType, ...details }));
@@ -1447,6 +1468,14 @@ async function handleWebhook(request, response, context = tasksBot) {
   }
 
   const { record, duplicate } = addMessage(payload, undefined, context);
+  if (context.id === "feedback") {
+    const processed = shouldProcessFeedback(record);
+    report(200, "accepted", payload?.event_type, { duplicate, processed, bot: context.id });
+    if (!duplicate && processed) void feedbackFlow.processMessage(record);
+    if (!duplicate && record.parsed.kind === "interaction") void feedbackFlow.handleClick(record);
+    sendJson(response, 200, { ok: true, received: record.id, deduped: duplicate });
+    return;
+  }
   report(200, "accepted", payload?.event_type, { duplicate, processed: shouldProcessMessage(record) });
   if (!duplicate && shouldProcessMessage(record)) {
     void processTask(record);
@@ -1511,7 +1540,7 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const webhookPath = ["/callback", "/seatalk/callback", "/webhook/seatalk"].includes(pathname);
+  const webhookPath = ["/callback", "/seatalk/callback", "/webhook/seatalk", "/feedback/callback", "/webhook/seatalk-feedback"].includes(pathname);
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !webhookPath && hasInvalidOrigin(request)) {
     sendJson(response, 403, { ok: false, error: "Bạn không có quyền thực hiện thao tác này" });
     return;
@@ -1589,6 +1618,14 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (request.method === "GET" && pathname === "/api/feedback/google/status") {
+    sendJson(response, 200, {
+      ...feedbackBot.sheets.getStatus(), writeEnabled: feedbackBot.writeEnabled,
+      botEnabled: feedbackBot.enabled, sheetAccess: await feedbackBot.sheets.checkSheetAccess(),
+    });
+    return;
+  }
+
   if (request.method === "GET" && pathname === "/api/google/status") {
     sendJson(response, 200, {
       ...googleSheets.getStatus(),
@@ -1602,6 +1639,13 @@ const server = createServer(async (request, response) => {
     sendJson(response, 200, {
       ok: true,
       messages: messages.length,
+      feedback: {
+        enabled: feedbackBot.enabled, signatureCheck: Boolean(feedbackBot.signingSecret),
+        seatalkConfigured: feedbackBot.seatalk.isConfigured(), taskExtractor: feedbackBot.extractor.provider,
+        taskExtractionConfigured: feedbackBot.extractor.configured,
+        googleSheetsWriteEnabled: feedbackBot.writeEnabled, googleSheetsConfigured: feedbackBot.sheets.isConfigured(),
+        googleSheetsAuthorized: feedbackBot.sheets.isAuthorized(), googleServiceAccountEmail: feedbackBot.sheets.getStatus().accountEmail,
+      },
       signatureCheck: Boolean(signingSecret),
       chatflowConfigured: Boolean(chatflowUrl && chatflowToken),
       taskExtractor: taskExtractor.provider,
@@ -1634,6 +1678,21 @@ const server = createServer(async (request, response) => {
 
   if (request.method === "POST" && ["/callback", "/seatalk/callback", "/webhook/seatalk"].includes(pathname)) {
     await handleWebhook(request, response);
+    return;
+  }
+
+  if (request.method === "POST" && ["/feedback/callback", "/webhook/seatalk-feedback"].includes(pathname)) {
+    await handleWebhook(request, response, feedbackBot);
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/feedback/test-message") {
+    const { record } = addMessage({
+      event_id: `feedback-demo-${Date.now()}`, event_type: "message_from_bot_subscriber",
+      event: { email: "demo@example.com", employee_code: "demo.user", message: { tag: "text", text: { content: "Góp ý: cải thiện giao diện công cụ." } } },
+    }, undefined, feedbackBot);
+    await feedbackFlow.processMessage(record, { skipSheet: true });
+    sendJson(response, 200, { ok: true, message: record });
     return;
   }
 

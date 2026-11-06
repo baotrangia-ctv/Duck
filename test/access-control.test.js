@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { authorizeRequest, isLoopbackHost, isSameOrigin } from "../src/access-control.js";
 
+test("feedback routes preserve public webhook, viewer status and owner demo boundaries", () => {
+  for (const pathname of ["/feedback/callback", "/webhook/seatalk-feedback"]) {
+    assert.equal(authorizeRequest({ method: "POST", pathname }), "allow");
+    assert.equal(authorizeRequest({ method: "GET", pathname, role: "viewer" }), "forbidden");
+  }
+  for (const role of [null, "viewer", "owner"]) {
+    assert.equal(authorizeRequest({ method: "GET", pathname: "/api/feedback/google/status", role }), role ? "allow" : "unauthorized");
+    assert.equal(authorizeRequest({ method: "POST", pathname: "/api/feedback/test-message", role }), role === "owner" ? "allow" : role === "viewer" ? "forbidden" : "unauthorized");
+  }
+});
+
 test("public webhook aliases and login/liveness routes are available without a role", () => {
   for (const pathname of ["/callback", "/seatalk/callback", "/webhook/seatalk"]) {
     assert.equal(authorizeRequest({ method: "POST", pathname }), "allow");
