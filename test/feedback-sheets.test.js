@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FeedbackSheetsClient, buildFeedbackRow, feedbackDate } from "../src/feedback-sheets.js";
+
+test("feedback row follows A:I, normalizes Name and has fixed defaults", () => {
+  assert.deepEqual(buildFeedbackRow({ no: 4, name: " USER@Example.com ", createdAt: "11/07/2026", description: "Góp ý" }), [[4, "user@example.com", "OTHER", "11/07/2026", "Góp ý", "N/A", "IMPROVEMENT", "P2", "OPEN"]]);
+  assert.equal(buildFeedbackRow({ name: "u@example.com", references: ["https://a.invalid", "https://b.invalid"] })[0][5], "https://a.invalid\nhttps://b.invalid");
+  assert.throws(() => buildFeedbackRow({ name: "" }), /Thiếu email/);
+  assert.equal(feedbackDate("2026-11-06T17:01:00Z"), "11/07/2026");
+});
+
+test("feedback queue allocates max(A)+1 and appends USER_ENTERED rows without headers", async () => {
+  const calls = [];
+  let max = 7;
+  const client = new FeedbackSheetsClient({ spreadsheetId: "https://docs.google.com/spreadsheets/d/fake/edit", sheetName: "Feedback", now: () => Date.parse("2026-11-06T17:01:00Z"), tokenProvider: { isConfigured: () => true, getAccessToken: async () => "fake" }, fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    if (options.method === "POST") {
+      const row = JSON.parse(options.body).values[0];
+      assert.equal(row[0], ++max);
+      assert.equal(row[3], "11/07/2026");
+      return { ok: true, json: async () => ({ updates: { updatedRange: `Feedback!A${max}:I${max}` } }) };
+    }
+    return { ok: true, json: async () => ({ values: [["No"], [max], ["n/a"], [2]] }) };
+  } });
+  const results = await Promise.all([client.appendFeedback({ name: "a@example.com" }), client.appendFeedback({ name: "b@example.com" })]);
+  assert.deepEqual(results.map((r) => r.no), [8, 9]);
+  assert.equal(calls.length, 4);
+  assert.match(calls[0].url, /A2%3AA/);
+  assert.match(calls[1].url, /valueInputOption=USER_ENTERED/);
+  await assert.rejects(client.appendFeedback({}), /Thiếu email/);
+  assert.equal(calls.length, 4);
+});
+
+test("failed feedback append releases the queue and maps auth failures", async () => {
+  const client = new FeedbackSheetsClient({ spreadsheetId: "fake", tokenProvider: { isConfigured: () => true, getAccessToken: async () => "fake" }, fetchImpl: async () => ({ ok: false, status: 403 }) });
+  await assert.rejects(client.appendFeedback({ name: "a@example.com" }), /Editor/);
+  assert.equal(client.isAuthorized(), false);
+  client.fetchImpl = async (url, options) => ({ ok: true, json: async () => options.method === "POST" ? { updates: {} } : { values: [] } });
+  assert.equal((await client.appendFeedback({ name: "a@example.com" })).no, 1);
+});
