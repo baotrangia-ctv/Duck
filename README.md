@@ -207,3 +207,13 @@ lines (#ID, task, PIC, status, deadline, priority), and include the remainder co
 link when truncated. No Creator/timestamp columns are exposed in results. Listings work with
 writes disabled and require configured/authorized Sheets; they only read A2:I. No new env
 variables or gid lookup are required. Restart loses menus; users can mention the bot again.
+
+Calendar deadlines now share month/quarter/year phrase recognition between deterministic
+normalization and extraction. “Cuối/hết” uses the last calendar day, “đầu” the first;
+“giữa tháng” is day 15, “giữa quý” the 15th of its middle month, and “giữa năm” June 30.
+Explicit numbered months without a year use the reference year, even if past. Relative
+previous/next periods preserve direction across year boundaries. Weekends, EOD and provider
+strict MM/DD/YYYY precedence remain unchanged. The default Vietnam reference date is captured
+per extraction, so long-lived processes cross midnight correctly; explicitly pinned evaluation
+dates stay fixed. Provider prompts include current month/quarter/year ends. No reminder or
+Sheet date contract changes are needed. Restart after editing policy files loaded at import.

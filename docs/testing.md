@@ -40,7 +40,7 @@ compares fixture expectations for deadline, priority, and task.
 | test/prepare-device.test.js | Fresh-device setup, consolidated missing inputs, explicit key import, generated session secret and non-overwrite/idempotence of restored configuration |
 | test/sheet-task-updates.test.js | Update-intent/status parsing, A:I row conversion and Creator preservation, Sheet client lookup, update cards, PIC/Creator authorization and PIC notification routing |
 | test/thread-sessions.test.js | Session/task routing, quoted messages, clarification choices, five-task limit, short IDs, reopening |
-| test/fixtures/extraction-cases.json | 46 input messages with deadline, priority, and task expectations |
+| test/fixtures/extraction-cases.json | 73 input messages with deadline, priority, and task expectations |
 | test/eval-extract | CLI evaluator for fixture exact-match rates |
 
 There is no direct test import of server.js: importing it loads local configuration and starts
@@ -104,3 +104,8 @@ No-PIC routing: `src/message-intent.js` owns pure classification, filters and li
 `test/message-intent.test.js` covers classification/filter/calendar tables;
 `test/server-intent.test.js` runs actual server orchestration/webhook functions with offline
 SeaTalk/Sheets fakes, menu identity/expiry/cap, list read path, mention gate and unchanged routes.
+
+Deadline regressions include 26 period expressions across normalizeDeadline, provider raw-value
+fallback and rules extraction, plus explicit-label precedence, leap years, calendar rollovers,
+a Vietnam midnight transition in a long-lived extractor, and fake-provider prompt anchors.
+The rules evaluator includes 73 fixtures; no live LLM or external service was called.

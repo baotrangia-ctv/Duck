@@ -6,6 +6,7 @@ function readRuleFile(fileName) {
 const PIC_POLICY = readRuleFile("PIC_POLICY.md");
 const DEADLINE_POLICY = readRuleFile("DEADLINE_POLICY.md");
 const TASK_PRIORITY_POLICY = readRuleFile("TASK_PRIORITY_POLICY.md");
+const CALENDAR_PERIOD_PATTERN = String.raw`(?:đầu|dau|giữa|giua|cuối|cuoi|hết|het)\s+(?:(?:tháng|thang)(?:\s+(?:\d{1,2}(?:[/.-]\d{4}|\s+(?:năm|nam)\s+\d{4})?|này|nay|sau|tới|toi|trước|truoc))?|(?:quý|quy)(?:\s+(?:này|nay|sau|tới|toi|trước|truoc))?|(?:năm|nam)(?:\s+(?:\d{4}|nay|này|sau|tới|toi|trước|truoc))?)`;
 const EXTRACTION_PROMPT = `Bạn là mô-đun trích xuất task từ một event SeaTalk nội bộ. Bạn KHÔNG phải bot hội thoại và không được trả lời người dùng.
 
 Mục tiêu: đọc message text cùng payload SeaTalk, sau đó trả về DUY NHẤT một JSON hợp lệ theo schema bên dưới. Server chỉ ghi các field nghiệp vụ vào Google Sheet; ID, CreatedAt và UpdatedAt do server tạo:
@@ -25,6 +26,7 @@ ${PIC_POLICY}
 ${DEADLINE_POLICY}
 - deadline_expression là cụm thời gian nguyên văn trong message. Lấy cả cụm không có prefix như "6h chiều nay"; giờ chỉ xác định ngày, không đưa vào deadline của Sheet. Code sẽ tự parse deadline_expression và ngày do code tính luôn được ưu tiên hơn deadline do model dự đoán. Chỉ dùng deadline của model làm fallback khi code không parse được expression.
 - Mọi cụm thời gian gắn với công việc là deadline dù không có từ "deadline". Trả deadline_expression nguyên văn; không tự cộng ngày hoặc tính thứ nếu expression đã đủ để code resolve.
+- Cuối/hết tháng, quý, năm là ngày cuối lịch của kỳ tương ứng; này/nay là kỳ hiện tại, sau/tới và trước dịch đúng một kỳ. Đầu năm là 01/01, giữa năm là 06/30. Tháng có số/năm tường minh dùng đúng tháng/năm đó. Trả ngày lịch, không trả null; giữ nguyên cụm gốc trong deadline_expression.
 - priority phải được suy ra từ deadline đã resolve khi không có nhãn Priority hoặc từ ngữ khẩn cấp rõ ràng. Không để priority null khi có deadline.
 - task là mệnh đề công việc đã làm sạch: bỏ mention, cụm thời gian, từ routing/giao việc thừa, đại từ/kính ngữ ("cho anh", "giúp em", "nhờ bạn") và particle cuối câu ("nhé", "nha", "ạ", "với"). Giữ thuật ngữ gốc như document, deploy, web; viết hoa chữ đầu.
 - status chỉ nhận đúng một trong bốn giá trị "TODO", "IN PROGRESS", "DONE", "NOT DO". Chỉ chọn một trạng thái được message nói rõ; không suy ra IN PROGRESS chỉ vì message đang giao task. Nếu message không nêu trạng thái, trả "TODO" hoặc null để server áp dụng mặc định.
@@ -46,6 +48,13 @@ Ví dụ few-shot dưới đây đều dùng reference date 2026-10-22 (Thứ N�
 | @userA test build 25/10 | 25/10 | 10/25/2026 | P1 | from_deadline | Test build | TODO |
 | @userA deploy staging 3 ngày nữa | 3 ngày nữa | 10/25/2026 | P1 | from_deadline | Deploy staging | TODO |
 | @userA báo cáo cuối tháng, priority P1 | cuối tháng | 10/31/2026 | P1 | explicit_label | Báo cáo | TODO |
+| @userA báo cáo trước hết tháng | trước hết tháng | 10/31/2026 | P2 | from_deadline | Báo cáo | TODO |
+| @userA báo cáo cuối tháng 11 | cuối tháng 11 | 11/30/2026 | P2 | from_deadline | Báo cáo | TODO |
+| @userA báo cáo cuối quý sau | cuối quý sau | 03/31/2027 | P2 | from_deadline | Báo cáo | TODO |
+| @userA báo cáo cuối năm, priority P1 | cuối năm | 12/31/2026 | P1 | explicit_label | Báo cáo | TODO |
+| @userA báo cáo cuối năm sau | cuối năm sau | 12/31/2027 | P2 | from_deadline | Báo cáo | TODO |
+| @userA báo cáo đầu năm sau | đầu năm sau | 01/01/2027 | P2 | from_deadline | Báo cáo | TODO |
+| @userA báo cáo giữa năm | giữa năm | 06/30/2026 | P0 | from_deadline | Báo cáo | TODO |
 | @userA làm task review onboarding, status: IN PROGRESS | null | 10/29/2026 | P2 | default | Review onboarding | IN PROGRESS |
 | @userA task review onboarding đã hoàn thành | null | 10/29/2026 | P2 | default | Review onboarding | DONE |
 | @userA task review onboarding không thực hiện | null | 10/29/2026 | P2 | default | Review onboarding | NOT DO |
@@ -110,7 +119,8 @@ function buildReferenceCalendar(referenceDate) {
     const date = addDays(reference, index + 1);
     return `${date.toISOString().slice(0, 10)} (${weekdays[date.getUTCDay()]})`;
   }).join(", ");
-  return `Ngày tham chiếu theo múi giờ Asia/Ho_Chi_Minh: ${referenceDate} (${referenceWeekday})\n14 ngày tiếp theo (ngày và thứ): ${upcomingDays}`;
+  const anchors = ["cuối tháng", "cuối quý", "cuối năm"].map((phrase) => `${phrase}: ${normalizeDeadline(phrase, referenceDate)}`).join(", ");
+  return `Ngày tham chiếu theo múi giờ Asia/Ho_Chi_Minh: ${referenceDate} (${referenceWeekday})\nMốc lịch hiện tại: ${anchors}\n14 ngày tiếp theo (ngày và thứ): ${upcomingDays}`;
 }
 
 function parseIsoDate(value) {
@@ -200,6 +210,36 @@ function hasUnicodeTerm(text, pattern) {
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 
+function calendarPeriodDate(text, reference) {
+  const expression = text.match(new RegExp(`(?<![\\p{L}\\p{N}])${CALENDAR_PERIOD_PATTERN}(?![\\p{L}\\p{N}])`, "iu"))?.[0];
+  if (!expression) return null;
+  const [, part, unit, qualifier = ""] = expression.match(/^(\S+)\s+(\S+)(?:\s+(.+))?$/u);
+  const offset = /sau|tới|toi/u.test(qualifier) ? 1 : /trước|truoc/u.test(qualifier) ? -1 : 0;
+  const year = reference.getUTCFullYear();
+  let start, months;
+  if (/tháng|thang/u.test(unit)) {
+    months = 1;
+    const explicit = qualifier.match(/^(\d{1,2})(?:[/.-](\d{4})|\s+(?:năm|nam)\s+(\d{4}))?$/u);
+    if (explicit && (Number(explicit[1]) < 1 || Number(explicit[1]) > 12)) return null;
+    start = explicit
+      ? new Date(Date.UTC(Number(explicit[2] || explicit[3] || year), Number(explicit[1]) - 1, 1))
+      : new Date(Date.UTC(year, reference.getUTCMonth() + offset, 1));
+  } else if (/quý|quy/u.test(unit)) {
+    months = 3;
+    start = new Date(Date.UTC(year, Math.floor(reference.getUTCMonth() / 3) * 3 + offset * 3, 1));
+  } else {
+    months = 12;
+    start = new Date(Date.UTC(/^\d{4}$/.test(qualifier) ? Number(qualifier) : year + offset, 0, 1));
+  }
+  if (/đầu|dau/u.test(part)) return formatDateParts(start);
+  if (/giữa|giua/u.test(part)) {
+    return formatDateParts(months === 12
+      ? new Date(Date.UTC(start.getUTCFullYear(), 5, 30))
+      : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + (months === 3 ? 1 : 0), 15)));
+  }
+  return formatDateParts(new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 0)));
+}
+
 function normalizeDeadline(value, referenceDate = getReferenceDate(), holidayDates = "") {
   const text = asText(value);
   if (!text) return null;
@@ -244,6 +284,9 @@ function normalizeDeadline(value, referenceDate = getReferenceDate(), holidayDat
   const reference = parseIsoDate(referenceDate);
   if (!reference) return null;
 
+  const calendarDate = calendarPeriodDate(lower, reference);
+  if (calendarDate) return calendarDate;
+
   if (hasUnicodeTerm(lower, "hôm\\s+kia|hom\\s+kia|ngày\\s+kia|ngay\\s+kia|day\\s+before\\s+yesterday")) {
     return formatDateParts(addDays(reference, -2));
   }
@@ -279,16 +322,6 @@ function normalizeDeadline(value, referenceDate = getReferenceDate(), holidayDat
     if (/^(?:cuối|cuoi)/i.test(match)) return formatDateParts(addDays(monday, 6));
     const date = lastWorkingDayOfWeek(reference, weekOffset, holidayDates);
     return date ? formatDateParts(date) : null;
-  }
-
-  const monthPart = lower.match(/(?:đầu|dau|giữa|giua|cuối|cuoi)\s+(?:tháng|thang)(?:\s+(này|nay|sau|tới|trước))?/i);
-  if (monthPart) {
-    const monthOffset = /sau|tới/i.test(monthPart[1] || "") ? 1 : /trước/i.test(monthPart[1] || "") ? -1 : 0;
-    const monthStart = new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() + monthOffset, 1));
-    const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
-    const part = monthPart[0];
-    const day = /^(?:đầu|dau)/i.test(part) ? 1 : /^(?:giữa|giua)/i.test(part) ? 15 : lastDay;
-    return formatDateParts(new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), day)));
   }
 
   if (hasUnicodeTerm(lower, "cuối\\s+ngày|cuoi\\s+ngay|eod|cob")) return formatDateParts(reference);
@@ -468,7 +501,7 @@ function extractDeadlineText(value, referenceDate = getReferenceDate(), holidayD
   const daypart = `(?:${daypartNames})\\s+${relative}`;
   const date = "(?:(?:ngày|ngay)\\s+)?\\d{1,2}[/.]\\d{1,2}(?:[/.]\\d{2,4})?|\\d{1,2}\\s+tháng\\s+\\d{1,2}(?:\\s+năm\\s+\\d{4})?|(?:ngày|ngay|day)\\s+\\d{1,2}";
   const weekday = "(?:chủ\\s+nhật|chu\\s+nhat|sunday|monday|tuesday|wednesday|thursday|friday|saturday|thứ\\s+(?:[2-7]|hai|ba|tư|năm|sáu|bảy)|thu\\s+(?:[2-7]|hai|ba|tu|nam|sau|bay)|t[2-7])(?:\\s+(?:(?:tuần|tuan)\\s+(?:sau\\s+nữa|sau|tới|này|trước)|hai\\s+(?:tuần|tuan)\\s+tới|này|nay|sau|tới|trước|next\\s+week|this\\s+week))?";
-  const periods = "(?:đầu|dau|giữa|giua|cuối|cuoi)\\s+(?:tuần|tuan|tháng|thang)(?:\\s+(?:này|nay|sau|tới|trước))?|(?:trong\\s+)?(?:tuần|tuan)\\s+(?:sau\\s+nữa|sau|tới|này|trước)|hai\\s+(?:tuần|tuan)\\s+tới|cuối\\s+ngày|cuoi\\s+ngay|eod|cob";
+  const periods = `${CALENDAR_PERIOD_PATTERN}|(?:đầu|dau|giữa|giua|cuối|cuoi)\\s+(?:tuần|tuan)(?:\\s+(?:này|nay|sau|tới|trước))?|(?:trong\\s+)?(?:tuần|tuan)\\s+(?:sau\\s+nữa|sau|tới|này|trước)|hai\\s+(?:tuần|tuan)\\s+tới|cuối\\s+ngày|cuoi\\s+ngay|eod|cob`;
   const amount = "(?:(?:sau|trong)\\s+)?\\d+\\s*(?:ngày|ngay|days?|tuần|tuan|weeks?|tháng|thang|months?)(?:\\s+nữa)?";
   const range = "(?:từ\\s+)?(?:ngày\\s+)?\\d{1,2}(?:[/.]\\d{1,2})?\\s*(?:đến|tới|to|[-–])\\s*\\d{1,2}[/.]\\d{1,2}(?:[/.]\\d{2,4})?";
   const deadlineExpression = `(?:${range}|${time}|${daypart}|${weekday}|${periods}|${amount}|${date}|${relative})`;
@@ -734,7 +767,7 @@ function createTaskExtractor({
   const selectedProvider = String(provider || "auto").toLowerCase();
   const chatflowConfigured = Boolean(chatflowUrl && chatflowToken);
   const compassConfigured = Boolean(compassBaseUrl && compassApiKey);
-  const extractionReferenceDate = asText(referenceDate) || getReferenceDate();
+  const configuredReferenceDate = asText(referenceDate);
 
   function providerName() {
     if (selectedProvider === "rules") return "rules";
@@ -745,7 +778,7 @@ function createTaskExtractor({
     return "rules";
   }
 
-  async function callChatflow(text, payload, context) {
+  async function callChatflow(text, payload, context, extractionReferenceDate) {
     const response = await fetch(chatflowUrl, {
       method: "POST",
       headers: {
@@ -763,7 +796,7 @@ function createTaskExtractor({
     return readChatflowResponse(response);
   }
 
-  async function callCompass(text, payload, context) {
+  async function callCompass(text, payload, context, extractionReferenceDate) {
     const response = await fetch(`${compassBaseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -787,6 +820,7 @@ function createTaskExtractor({
   }
 
   async function extract(text, payload, { context = null } = {}) {
+    const extractionReferenceDate = configuredReferenceDate || getReferenceDate();
     const fallback = extractLabeledFields(text, extractionReferenceDate, holidayDates);
     const payloadHints = extractPayloadHints(text, payload, extractionReferenceDate, holidayDates);
     const deadlineDetails = extractDeadlineText(text, extractionReferenceDate, holidayDates);
@@ -809,8 +843,8 @@ function createTaskExtractor({
     }
 
     const content = activeProvider === "chatflow"
-      ? await callChatflow(text, payload, context)
-      : await callCompass(text, payload, context);
+      ? await callChatflow(text, payload, context, extractionReferenceDate)
+      : await callCompass(text, payload, context, extractionReferenceDate);
 
     const parsed = parseTaskFields(content, extractionReferenceDate, holidayDates);
     let fields = mergeFields(payloadHints, mergeFields(parsed, {

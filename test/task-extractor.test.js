@@ -893,3 +893,85 @@ test("provider deadlines retain day-first, ISO and relative input with strict US
     assert.equal(parseTaskFields(JSON.stringify({ deadline, priority: "P2" }), "2026-10-22").deadline, expected, deadline);
   }
 });
+
+
+const calendarPeriodCases = [
+  ["cuối tháng", "10/31/2026"], ["cuối tháng này", "10/31/2026"],
+  ["cuối tháng sau", "11/30/2026"], ["cuối tháng trước", "09/30/2026"],
+  ["cuoi thang", "10/31/2026"], ["hết tháng", "10/31/2026"], ["trước hết tháng", "10/31/2026"],
+  ["cuối tháng 11", "11/30/2026"], ["cuối tháng 12/2026", "12/31/2026"],
+  ["cuối quý", "12/31/2026"], ["cuối quý này", "12/31/2026"], ["cuối quý sau", "03/31/2027"],
+  ["cuối năm", "12/31/2026"], ["cuối năm nay", "12/31/2026"], ["cuối năm sau", "12/31/2027"],
+  ["hết năm", "12/31/2026"], ["đầu năm sau", "01/01/2027"], ["giữa năm", "06/30/2026"],
+  ["đầu tháng sau", "11/01/2026"], ["giữa tháng sau", "11/15/2026"],
+  ["cuối tháng 2/2028", "02/29/2028"], ["cuoi quy sau", "03/31/2027"],
+  ["het nam sau", "12/31/2027"], ["cuối năm trước", "12/31/2025"],
+  ["cuối tháng 2 năm 2028", "02/29/2028"], ["giữa quý này", "11/15/2026"],
+];
+
+test("calendar periods resolve identically in direct parsing, provider fallback and rules extraction", async (t) => {
+  const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
+  for (const [phrase, expected] of calendarPeriodCases) {
+    await t.test(phrase, async () => {
+      assert.equal(normalizeDeadline(phrase, "2026-10-22"), expected);
+      assert.equal(parseTaskFields(JSON.stringify({ deadline: phrase }), "2026-10-22").deadline, expected);
+      const result = await extractor.extract(`Làm báo cáo, deadline: ${phrase}`, {});
+      assert.equal(result.deadline, expected);
+    });
+  }
+});
+
+test("calendar period selection honors explicit labels, times, leap years and rollovers", async () => {
+  const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
+  for (const [text, expected] of [
+    ["@userA báo cáo cuối năm, priority P1", "12/31/2026"],
+    ["khởi động 24/10, deadline: cuối năm", "12/31/2026"],
+    ["báo cáo cuối năm, deadline: 25/10", "10/25/2026"],
+    ["báo cáo hạn chót cuối tháng 11 lúc 17h", "11/30/2026"],
+    ["báo cáo trước hết tháng", "10/31/2026"],
+    ["báo cáo cuối tuần", "10/25/2026"], ["báo cáo cuối ngày", "10/22/2026"],
+  ]) assert.equal((await extractor.extract(text, {})).deadline, expected, text);
+  assert.equal(normalizeDeadline("cuối tháng sau", "2026-12-22"), "01/31/2027");
+  assert.equal(normalizeDeadline("cuối quý sau", "2026-12-22"), "03/31/2027");
+  assert.equal(normalizeDeadline("cuối tháng", "2028-02-20"), "02/29/2028");
+  assert.equal(normalizeDeadline("cuối quý", "2026-04-01"), "06/30/2026");
+  assert.equal(parseTaskFields(JSON.stringify({ deadline: "05/10/2026" }), "2026-10-22").deadline, "05/10/2026");
+});
+
+test("long-lived rules extractors use the Vietnam reference month at message time", async () => {
+  const RealDate = globalThis.Date;
+  let instant = "2026-10-31T16:59:00Z";
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [instant])); }
+    static now() { return RealDate.parse(instant); }
+  };
+  try {
+    const extractor = createTaskExtractor({ provider: "rules" });
+    instant = "2026-10-31T17:01:00Z";
+    assert.equal((await extractor.extract("báo cáo cuối tháng", {})).deadline, "11/30/2026");
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
+
+test("mock provider resolves calendar expressions and includes calendar anchors", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const [phrase, expected] of [["cuối tháng 11", "11/30/2026"], ["cuối quý sau", "03/31/2027"], ["cuối năm", "12/31/2026"]]) {
+      for (const data of [{ deadline_expression: phrase, deadline: null }, { deadline: phrase }, { deadline_expression: phrase, deadline: "01/01/2000" }]) {
+        globalThis.fetch = async (url, options) => {
+          const prompt = JSON.parse(options.body).messages[0].content;
+          assert.match(prompt, /cuối tháng: 10\/31\/2026/);
+          assert.match(prompt, /cuối quý: 12\/31\/2026/);
+          assert.match(prompt, /cuối năm: 12\/31\/2026/);
+          assert.match(prompt, /giữa năm là 06\/30/);
+          return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ task: "Báo cáo", ...data }) } }] }) };
+        };
+        const extractor = createTaskExtractor({ provider: "compass", compassApiKey: "fake", referenceDate: "2026-10-22" });
+        assert.equal((await extractor.extract("báo cáo", {})).deadline, expected);
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

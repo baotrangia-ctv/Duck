@@ -53,6 +53,24 @@ Một "ngày làm việc hợp lệ" là ngày từ Thứ Hai đến Thứ Sáu 
 - "cuối tháng (này/sau/trước)": ngày cuối cùng của tháng tương ứng (28–31 tuỳ tháng).
 - "tháng sau" / "tháng tới" / "tháng trước" đứng một mình, không kèm ngày cụ thể trong tháng: không đủ thông tin để chọn một ngày duy nhất, trả null.
 
+- "hết tháng" / "trước hết tháng": ngày cuối của tháng hiện tại, giống "cuối tháng".
+- Tháng ghi số như "cuối tháng 11", "cuối tháng 12/2026", "cuối tháng 2 năm 2028": dùng tháng đó; không có năm thì dùng năm reference hiện tại, kể cả khi đã qua. Không đẩy sang năm sau.
+- Các dạng không dấu "cuoi thang", "het thang", "dau/giua thang sau/truoc" có cùng nghĩa.
+
+## Biểu thức theo quý
+- "cuối quý" / "cuối quý này" / "hết quý": ngày cuối quý chứa reference date (03/31, 06/30, 09/30 hoặc 12/31).
+- "cuối quý sau/tới/trước": dịch đúng một quý; quý 4 sang quý 1 của năm sau hoặc quý 1 lùi về quý 4 năm trước.
+- "đầu quý": ngày đầu quý; "giữa quý": ngày 15 của tháng thứ hai trong quý tương ứng.
+- Dạng không dấu ("cuoi quy sau") có cùng nghĩa; không bỏ qua ngày đã qua.
+
+## Biểu thức theo năm
+- "cuối năm" / "cuối năm nay" / "hết năm": 12/31 năm reference hiện tại.
+- "cuối năm sau/tới/trước": 12/31 năm tương ứng. "cuối năm 2028" giữ năm 2028.
+- "đầu năm (nay/sau/trước)": 01/01 năm tương ứng; "giữa năm" là 06/30 năm tương ứng, kể cả khi đã qua.
+- "het nam", "cuoi nam", "dau nam sau", "giua nam" có cùng nghĩa với dạng có dấu.
+- Mọi kỳ tháng/quý/năm tính theo lịch, kể cả cuối tuần/ngày nghỉ. Giữ nguyên nghĩa "cuối tuần" (Chủ Nhật) và "cuối ngày"/EOD (reference date).
+- Nếu có nhiều mốc, vẫn ưu tiên nhãn deadline rõ ràng. Giữ cụm gốc trong deadline_expression và trả ngày lịch thay vì null.
+
 ## Số lượng ngày/tuần/tháng tương đối (đếm số)
 - "trong N ngày (nữa)", "N ngày nữa", "sau N ngày": reference date + N ngày.
 - "trong N tuần (nữa)", "N tuần nữa", "sau N tuần": reference date + (N × 7) ngày.
