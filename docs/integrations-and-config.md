@@ -303,3 +303,8 @@ credentials or its own pre-issued token. Partial groups fail packaging before an
 Rebuild the committed revision with the offline packager and replace the deployed configuration
 as one complete set. Renaming variables alone needs no new keys or Sheet sharing changes;
 share a newly selected Feedback Sheet with the existing service account as Editor.
+
+After a successful PIC acknowledgement changes TODO to IN PROGRESS, Tasks DMs the Creator.
+Creator resolution uses cached employee code, then the Sheet Creator email lookup; self and
+unresolved recipients are skipped in processing state. Repeated clicks never notify the Creator.
+DM errors remain in confirmation.error without undoing the write or preventing card refresh.

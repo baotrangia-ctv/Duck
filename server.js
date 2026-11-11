@@ -1166,6 +1166,7 @@ async function acknowledgeTask(value, clickRecord) {
   if (!action || action.kind !== "task_ack") return { handled: false, error: "Nút xác nhận nhận task không hợp lệ." };
 
   const result = await processTaskAcknowledgement(action.taskId, clickRecord, {
+    findInMemoryTask: findInMemoryTaskBySheetId,
     googleSheets,
     googleSheetsWriteEnabled,
     seatalk,

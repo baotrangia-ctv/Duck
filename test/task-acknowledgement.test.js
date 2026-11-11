@@ -62,6 +62,7 @@ function makeDependencies(task) {
       },
     },
     seatalk: {
+      getEmployeeCodeByEmail: async () => "creator-code",
       isConfigured: () => true,
       updateInteractiveMessage: async (messageId, message) => cards.push({ messageId, message }),
       sendSingleChat: async (employeeCode, message) => notices.push({ employeeCode, message }),
@@ -95,7 +96,8 @@ test("PIC acknowledgement updates TODO to IN PROGRESS and preserves Creator", as
   assert.equal(dependencies.cards[0].messageId, "assignment-card");
   assert.equal(dependencies.cards[0].message.interactive_message.elements[0].title.text, "✅ Đã nhận task");
   assert.equal(dependencies.cards[0].message.interactive_message.elements.length, 2);
-  assert.equal(dependencies.notices.length, 0);
+  assert.equal(dependencies.notices.length, 1);
+  assert.equal(dependencies.notices[0].employeeCode, "creator-code");
   assert.equal(dependencies.updates.at(-1).patch.sheet.status, "acknowledged");
 });
 
@@ -170,4 +172,41 @@ test("acknowledgement honors Google Sheets configuration and write guards", asyn
   });
   assert.equal(unauthorizedResult.blocked, true);
   assert.equal(unauthorized.lookups.length, 0);
+});
+
+
+test("creator notification is sent once, including concurrent repeated clicks", async () => {
+  const deps = makeDependencies(makeTask());
+  await Promise.all(Array.from({ length: 3 }, () => handleTaskAcknowledgement(42, makeClickRecord(), { ...deps, googleSheetsWriteEnabled: true })));
+  assert.equal(deps.notices.filter((notice) => notice.employeeCode === "creator-code").length, 1);
+});
+
+test("creator notification skips self and unresolved creators and tolerates DM failure", async () => {
+  for (const mode of ["self", "unresolved", "failure", "memory"]) {
+    const deps = makeDependencies(makeTask());
+    if (mode === "self") deps.task.creator = deps.task.pic;
+    if (mode === "unresolved") deps.seatalk.getEmployeeCodeByEmail = async () => null;
+    if (mode === "failure") deps.seatalk.sendSingleChat = async () => { throw new Error("DM failed"); };
+    if (mode === "memory") {
+      deps.findInMemoryTask = () => ({ creatorEmployeeCode: "cached-creator" });
+      deps.seatalk.getEmployeeCodeByEmail = async () => { throw new Error("must use cache"); };
+    }
+    const result = await handleTaskAcknowledgement(42, makeClickRecord(), { ...deps, googleSheetsWriteEnabled: true });
+    assert.equal(result.acknowledged, true);
+    assert.equal(deps.task.status, "IN PROGRESS");
+    assert.equal(deps.cards.length, 1);
+    const confirmation = deps.updates.at(-1).patch.confirmation;
+    assert.equal(confirmation.creatorNotification, { self: "skipped_self", unresolved: "skipped_unresolved", failure: "failed", memory: "sent" }[mode]);
+    assert.equal(confirmation.error, mode === "failure" ? "DM failed" : "");
+  }
+});
+
+test("failed or missing Sheet writes never notify creator", async () => {
+  for (const mode of ["missing", "failed"]) {
+    const deps = makeDependencies(makeTask());
+    if (mode === "missing") deps.googleSheets.findTaskById = async () => null;
+    else deps.googleSheets.updateTaskIfStatus = async () => { throw new Error("write failed"); };
+    await handleTaskAcknowledgement(42, makeClickRecord(), { ...deps, googleSheetsWriteEnabled: true });
+    assert.equal(deps.notices.filter((notice) => notice.employeeCode === "creator-code").length, 0);
+  }
 });

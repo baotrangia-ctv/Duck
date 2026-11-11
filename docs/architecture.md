@@ -146,3 +146,8 @@ queue across the two different spreadsheets or across replicas.
 
 Feedback appends A:J. One queued A2:J read derives numbering and up to three duplicate hints
 for new-row Note only; duplicateOf travels in the Sheet result to the completed card and dashboard.
+
+After a successful PIC acknowledgement changes TODO to IN PROGRESS, Tasks DMs the Creator.
+Creator resolution uses cached employee code, then the Sheet Creator email lookup; self and
+unresolved recipients are skipped in processing state. Repeated clicks never notify the Creator.
+DM errors remain in confirmation.error without undoing the write or preventing card refresh.

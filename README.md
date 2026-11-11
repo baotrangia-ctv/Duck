@@ -165,3 +165,8 @@ vẫn hiểu là ngày 18 tháng 9. Chủ Sheet cần chuyển dữ liệu cũ t
 và kiểm tra locale với ngày dễ nhầm tháng/ngày trước khi triển khai.
 
 Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+
+After a successful PIC acknowledgement changes TODO to IN PROGRESS, Tasks DMs the Creator.
+Creator resolution uses cached employee code, then the Sheet Creator email lookup; self and
+unresolved recipients are skipped in processing state. Repeated clicks never notify the Creator.
+DM errors remain in confirmation.error without undoing the write or preventing card refresh.

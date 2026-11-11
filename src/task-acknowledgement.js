@@ -46,6 +46,25 @@ async function sendNotice(clickRecord, seatalk, content) {
   }
 }
 
+async function notifyCreator(task, clickRecord, seatalk, findInMemoryTask) {
+  const creator = String(task.creator || "").trim().toLowerCase();
+  if (!creator) return { status: "skipped_unresolved", error: "" };
+  if (creator === String(task.pic || "").trim().toLowerCase()) return { status: "skipped_self", error: "" };
+  try {
+    const employeeCode = findInMemoryTask?.(task.id)?.creatorEmployeeCode
+      || await seatalk?.getEmployeeCodeByEmail?.(creator);
+    if (!employeeCode) return { status: "skipped_unresolved", error: "" };
+    if (employeeCode === clickRecord?.parsed?.employeeCode) return { status: "skipped_self", error: "" };
+    await seatalk.sendSingleChat(employeeCode, {
+      tag: "text",
+      text: { format: 2, content: `✅ ${task.pic} đã nhận task #${task.id}: ${task.task} (Deadline: ${task.deadline}, Priority: ${task.priority}). Trạng thái: IN PROGRESS.` },
+    });
+    return { status: "sent", error: "" };
+  } catch (error) {
+    return { status: "failed", error: error.message };
+  }
+}
+
 async function recordUnchangedAcknowledgement(task, clickRecord, { seatalk, updateProcessing }, status = task.status) {
   const currentStatus = String(status || "TODO").trim().toUpperCase().replace(/\s+/g, " ");
   const currentTask = { ...task, status: currentStatus };
@@ -75,6 +94,7 @@ async function processTaskAcknowledgement(taskId, clickRecord, {
   googleSheetsWriteEnabled,
   seatalk,
   updateProcessing,
+  findInMemoryTask,
   now = () => new Date().toISOString(),
 }) {
   const record = clickRecord;
@@ -136,6 +156,7 @@ async function processTaskAcknowledgement(taskId, clickRecord, {
       return recordUnchangedAcknowledgement(result.task, clickRecord, { seatalk, updateProcessing });
     }
     const acknowledgedTask = { ...task, status: "IN PROGRESS", updatedAt };
+    const creatorNotice = await notifyCreator(acknowledgedTask, clickRecord, seatalk, findInMemoryTask);
     const card = await updateAssignmentCard(acknowledgedTask, clickRecord, seatalk);
     const noticeError = card.error
       ? await sendNotice(clickRecord, seatalk, "✅ Đã nhận task. Trạng thái đã được cập nhật trong Google Sheet.")
@@ -145,8 +166,9 @@ async function processTaskAcknowledgement(taskId, clickRecord, {
       extraction: { ...getTaskFields(acknowledgedTask), updatedAt },
       confirmation: {
         status: "acknowledged",
+        creatorNotification: creatorNotice.status,
         messageId: card.messageId,
-        error: [card.error, noticeError].filter(Boolean).join(" "),
+        error: [card.error, noticeError, creatorNotice.error].filter(Boolean).join(" "),
       },
     });
     return { handled: true, acknowledged: true, updatedAt, messageId: card.messageId, taskId: task.id };

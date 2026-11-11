@@ -257,3 +257,8 @@ Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTR
 Feedback writes now use A:J (Tasks remain A:I). Add Note in J1 manually and extend explicit
 feedback range overrides through J. Duplicate hints never reject a report or modify existing rows;
 matching and numbering share one queued A2:J read, with only process-local serialization.
+
+After a successful PIC acknowledgement changes TODO to IN PROGRESS, Tasks DMs the Creator.
+Creator resolution uses cached employee code, then the Sheet Creator email lookup; self and
+unresolved recipients are skipped in processing state. Repeated clicks never notify the Creator.
+DM errors remain in confirmation.error without undoing the write or preventing card refresh.
