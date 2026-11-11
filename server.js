@@ -41,6 +41,7 @@ import {
 } from "./src/confirmation-auth.js";
 import { handleTaskAcknowledgement as processTaskAcknowledgement } from "./src/task-acknowledgement.js";
 import { handleTaskDone } from "./src/task-done.js";
+import { isBotAddressed } from "./src/message-mentions.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
 import { parseConfirmationButtonValue } from "./src/confirmation-routing.js";
 import {
@@ -306,6 +307,7 @@ function parseSeaTalkEvent(payload) {
     "message_from_bot_subscriber",
     "new_bot_subscriber_message",
     "new_mentioned_message_received_from_group_chat",
+    "new_mentioned_message_received_from_thread",
     "new_message_received_from_thread",
     "message",
   ].includes(eventType)) {
@@ -1440,11 +1442,7 @@ function hasInvalidOrigin(request) {
 }
 
 function shouldProcessMessage(record) {
-  if (record?.parsed?.kind !== "message") return false;
-  if (record.parsed.eventType === "new_message_received_from_thread") {
-    return Boolean(record.parsed.quotedMessageId || parseReminderCommand(record.parsed.text, record.payload) || detectTaskIntent(record.parsed.text));
-  }
-  return true;
+  return isBotAddressed(record);
 }
 
 async function handleWebhook(request, response, context = tasksBot) {
@@ -1497,6 +1495,9 @@ async function handleWebhook(request, response, context = tasksBot) {
     return;
   }
   report(200, "accepted", payload?.event_type, { duplicate, processed: shouldProcessMessage(record) });
+  if (!duplicate && record.parsed.kind === "message" && !shouldProcessMessage(record)) {
+    updateProcessing(record, { status: "ignored_no_mention", extraction: { status: "ignored_no_mention" } });
+  }
   if (!duplicate && shouldProcessMessage(record)) {
     void processTask(record);
   }

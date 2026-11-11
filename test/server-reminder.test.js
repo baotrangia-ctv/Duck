@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { isBotAddressed } from "../src/message-mentions.js";
 import { parseReminderCommand, handleTaskReminder } from "../src/task-reminder.js";
 import { detectTaskIntent } from "../src/sheet-task-updates.js";
 import { parseConfirmationButtonValue } from "../src/confirmation-routing.js";
@@ -75,16 +76,11 @@ test("ordinary new-task and status-update messages still follow existing routes"
   assert.deepEqual(routes, ["new", 5]);
 });
 
-test("thread reply filter accepts reminders and existing updates and ignores ordinary replies", () => {
-  const shouldProcess = serverFunction("shouldProcessMessage", "handleWebhook", { parseReminderCommand, detectTaskIntent });
-  const record = (text) => ({ parsed: { kind: "message", eventType: "new_message_received_from_thread", text } });
-  assert.equal(shouldProcess(record("Các task sau cần remind: 2")), true);
-  assert.equal(shouldProcess({
-    ...record("@Duck Tasks Các task sau cần remind: 10, 15, 16"),
-    payload: { event: { message: { text: { mentioned_list: [{ username: "Duck Tasks", location: 0, length: 11 }] } } } },
-  }), true);
-  assert.equal(shouldProcess(record("Đổi status task 5 sang DONE")), true);
-  assert.equal(shouldProcess(record("cảm ơn")), false);
+test("thread replies require a verified bot mention even for quotes, reminders and updates", () => {
+  const shouldProcess = serverFunction("shouldProcessMessage", "handleWebhook", { isBotAddressed: () => false });
+  for (const text of ["Các task sau cần remind: 2", "Đổi status task 5 sang DONE", "cảm ơn"]) {
+    assert.equal(shouldProcess({ parsed: { kind: "message", eventType: "new_message_received_from_thread", text, quotedMessageId: "draft" } }), false);
+  }
 });
 
 test("webhook dispatches task_done to the DONE handler", async () => {
@@ -130,5 +126,34 @@ test("webhook logs distinguish accepted, verification and rejected events withou
     assert.equal(logs.length, 1);
     assert.match(logs[0], new RegExp(`"outcome":"${scenario}"`));
     assert.doesNotMatch(logs[0], /private-message-content|private-email|private-signature/);
+  }
+});
+
+
+test("verified addressing rejects people, bare names and invalid spans; DMs remain supported", () => {
+  const make = (eventType, mentioned_list, text = "@bot sửa task") => ({ appId: "bot-app", parsed: { kind: "message", eventType, groupId: "group", text }, payload: { event: { message: { text: { content: text, mentioned_list } } } } });
+  const bot = { username: "bot", location: 0, length: 4, app_id: "bot-app" };
+  for (const eventType of ["new_message_received_from_thread", "new_mentioned_message_received_from_thread", "new_mentioned_message_received_from_group_chat"]) {
+    assert.equal(isBotAddressed(make(eventType, [bot])), true);
+    for (const mentions of [[], [{ ...bot, app_id: "other-app" }], [{ ...bot, length: 3 }], [{ username: "bot", location: 0, length: 4, email: "other@example.com" }]]) {
+      assert.equal(isBotAddressed(make(eventType, mentions)), false);
+    }
+  }
+  assert.equal(isBotAddressed(make("message_from_bot_subscriber", [])), true);
+});
+
+test("webhook ignores unmentioned messages without routing and preserves event deduplication", async () => {
+  for (const duplicate of [false, true]) {
+    const patches = [], calls = [];
+    const record = { id: "event", parsed: { kind: "message", eventType: "new_message_received_from_thread", text: "Đổi status task 5 sang DONE", quotedMessageId: "task" } };
+    const handler = serverFunction("handleWebhook", "serveStatic", {
+      tasksBot: { id: "tasks" }, readRequestBody: async () => Buffer.from("{}"), getHeader: () => "", signaturesMatch: () => true,
+      addMessage: () => ({ record, duplicate }), shouldProcessMessage: isBotAddressed,
+      updateProcessing: (record, patch) => patches.push(patch), processTask: () => calls.push("process"), sendJson: () => {},
+    });
+    await handler({}, {});
+    assert.equal(calls.length, 0);
+    assert.equal(patches.length, duplicate ? 0 : 1);
+    if (!duplicate) assert.equal(patches[0].status, "ignored_no_mention");
   }
 });

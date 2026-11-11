@@ -178,7 +178,7 @@ error is recorded instead of messaging the Creator.
 
 1. Any chat sender may send `@Duck_Test Các task sau cần remind: 2, 3, 4`.
    `processTask` intercepts the command before quote handling, update intent, extraction, or
-   draft creation. Matching thread replies are also accepted. Matching ignores Vietnamese
+   draft creation. Thread replies require a verified bot mention. Matching ignores Vietnamese
    diacritics and permits leading mentions, optional `#` IDs, spaces, commas and semicolons.
    Multiword display names (such as `@Duck Tasks`) are removed using verified leading
    `mentioned_list` positions and names from the callback, before matching the command.
@@ -279,3 +279,11 @@ After a successful PIC acknowledgement changes TODO to IN PROGRESS, Tasks DMs th
 Creator resolution uses cached employee code, then the Sheet Creator email lookup; self and
 unresolved recipients are skipped in processing state. Repeated clicks never notify the Creator.
 DM errors remain in confirmation.error without undoing the write or preventing card refresh.
+
+Tasks group/thread messages require a verified bot mention, including quoted updates, reminders
+and draft revisions: mention @bot again on every follow-up. Bare @name text is insufficient.
+Mention spans must match mentioned_list; explicit app_id/bot_id must match the receiving app.
+Mention-specific event delivery also attests a routing mention without person identity. Generic
+thread deliveries without a bot identity fail closed. Subscriber DMs and button clicks continue
+to work; click identity checks are unchanged. Ignored messages have ignored_no_mention state
+and remain visible through the existing dashboard/SSE path. Feedback routing is unchanged.
