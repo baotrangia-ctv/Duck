@@ -104,7 +104,7 @@ test("unknown menu has exactly three choices and each click uses the existing we
     assert.equal(context.sent.at(-1).target.groupId, "group");
     assert.equal(context.sent.at(-1).target.threadId, "thread");
     if (choice === "list") {
-      await context.webhook(record("@bot list task P0"));
+      await context.webhook(record("@bot P0"));
       assert.match(textOf(context), /17 task/);
     }
   }
@@ -148,6 +148,28 @@ test("intent parser rejects hostile values and keeps existing task grammars", ()
   assert.equal(parseConfirmationButtonValue(`task-intent:${id}:list`).choice, "list");
   for (const value of [`task-intent:${id}:delete`, `task-intent:${id}:link:extra`, "task-intent:__proto__:assign", `task-intent:${id}:link\nattack`, "fb:confirm:123"]) assert.equal(parseConfirmationButtonValue(value), null);
   assert.equal(parseConfirmationButtonValue("task:ack:42").kind, "task_ack");
+});
+
+test("filter follow-ups preserve PIC assignments, require mentions and stay sender-only", async () => {
+  const context = setup();
+  await context.webhook(record());
+  await context.webhook(click(buttonsOf(context)[1].value));
+  await context.webhook(record("@bot @An làm báo cáo", true));
+  assert.deepEqual(context.drafts, ["draft"]);
+  const unmentioned = record("@bot P0");
+  unmentioned.payload.event.message.text.mentioned_list = [];
+  await context.webhook(unmentioned);
+  assert.equal(context.reads(), 0);
+  const stranger = record("@bot P0");
+  stranger.parsed.email = "stranger@example.com";
+  stranger.parsed.employeeCode = "stranger";
+  await context.webhook(stranger);
+  assert.equal(context.reads(), 0);
+  await context.webhook(record("@bot PIC @An", true));
+  assert.match(textOf(context), /17 task/);
+  assert.match(textOf(context), /an@example.com/);
+  await context.webhook(record("@bot P0"));
+  assert.equal(context.sent.at(-1).message.tag, "interactive_message");
 });
 
 test("listTasks uses the existing A2:I read path without writes", async () => {

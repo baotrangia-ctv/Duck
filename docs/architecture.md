@@ -172,7 +172,9 @@ Tasks routes addressed messages before creating any draft:
       -> anything else: three-choice intent menu; no draft or Sheet access
 
 The list choice asks for filters; the next mentioned request, such as `@bot list task P0
-chưa xong`, is independently classified. Assignment help shows `@bot @PIC nội dung task,
+chưa xong`, is independently classified. After choosing list, a filter-only follow-up such as `@bot P0`
+also works for that sender in the same conversation until the menu expires; a consumed filter
+request needs the list choice again or an explicit list request. Assignment help shows `@bot @PIC nội dung task,
 deadline, priority`. The new additive grammar is `task-intent:<32 lowercase hex>:link|list|assign`;
 existing task/feedback values are unchanged. Only the original sender can click, failing
 closed for absent identity. Menus expire after 15 minutes, prune on access, and cap at 500.

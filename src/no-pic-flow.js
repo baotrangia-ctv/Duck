@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { classifyNoPicIntent, hasAssignmentPic, selectTasks, formatTaskList, taskSheetLink } from "./message-intent.js";
 import { isTaskMessageUpdateAuthorized } from "./confirmation-auth.js";
 import { buildTaskIntentMenu } from "./seatalk.js";
+import { stripLeadingMentions } from "./message-mentions.js";
 
 const MENU_TTL_MS = 15 * 60 * 1000;
 const MAX_MENUS = 500;
@@ -55,8 +56,20 @@ function createNoPicFlow({ seatalk, googleSheets, updateProcessing, now = Date.n
     }
   }
   async function processMessage(record, { skipSheet = false } = {}) {
-    const classification = classifyNoPicIntent(record.parsed.text, { payload: record.payload, senderEmail: record.parsed.email });
+    prune();
+    const options = { payload: record.payload, senderEmail: record.parsed.email };
+    let classification = classifyNoPicIntent(record.parsed.text, options);
+    const pending = [...menus.values()].reverse().find((menu) => menu.awaitingFilters
+      && menu.target.groupId === record.parsed.groupId && isTaskMessageUpdateAuthorized(record, menu));
+    const body = stripLeadingMentions(record.parsed.text, record.payload).normalize("NFC");
+    const startsWithFilter = /^(?:p[012]|todo|to do|in progress|done|not do|status|priority|pic|creator|người tạo|nguoi tao|của|cua|quá hạn|qua han|hôm nay|hom nay|tuần này|tuan nay|tháng|thang)(?![\p{L}\p{N}])/iu.test(body);
+    if (classification.intent === "unknown" && pending && startsWithFilter) {
+      // Append the list marker so verified mention offsets remain valid.
+      const candidate = classifyNoPicIntent(`${record.parsed.text} list task`, options);
+      if (candidate.intent === "list_tasks" && Object.keys(candidate.filters).length) classification = candidate;
+    }
     if (classification.intent !== "list_tasks" && hasAssignmentPic(record.parsed.text, record.payload)) return false;
+    if (pending && classification.intent === "list_tasks" && !skipSheet) pending.awaitingFilters = false;
     updateProcessing(record, {
       extraction: { status: "intent", intent: classification.intent },
       sheet: { status: "not_attempted", error: "" },
@@ -79,7 +92,10 @@ function createNoPicFlow({ seatalk, googleSheets, updateProcessing, now = Date.n
     const targetRecord = { ...record, parsed: { ...menu.target, ...record.parsed, groupId: menu.target.groupId, threadId: menu.target.threadId, employeeCode: menu.target.employeeCode } };
     await safely(record, async () => {
       if (action.choice === "link") await respond(targetRecord, { intent: "get_sheet_link" });
-      if (action.choice === "list") await reply(targetRecord, "Bạn muốn xem task theo điều kiện nào? Hãy @bot và nêu PIC, người tạo, status, deadline hoặc priority. Ví dụ: @bot list task P0 chưa xong.");
+      if (action.choice === "list") {
+        await reply(targetRecord, "Bạn muốn xem task theo điều kiện nào? Hãy @bot và nêu PIC, người tạo, status, deadline hoặc priority. Ví dụ: @bot P0 chưa xong.");
+        menu.awaitingFilters = true;
+      }
       if (action.choice === "assign") await reply(targetRecord, "Để giao task, hãy nhắn: @bot @PIC nội dung task, deadline, priority. Ví dụ: @bot @An làm báo cáo, deadline: ngày mai, priority: P1.");
     });
   }
