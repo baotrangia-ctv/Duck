@@ -98,3 +98,9 @@ Packaging/device tests use temporary fake configuration only, including the opti
 credential group and shared provider retention. They never package the developer's credentials.
 
 Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:J`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+
+No-PIC routing: `src/message-intent.js` owns pure classification, filters and list formatting;
+`src/no-pic-flow.js` owns bounded menus and injected read-only delivery.
+`test/message-intent.test.js` covers classification/filter/calendar tables;
+`test/server-intent.test.js` runs actual server orchestration/webhook functions with offline
+SeaTalk/Sheets fakes, menu identity/expiry/cap, list read path, mention gate and unchanged routes.

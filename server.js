@@ -42,6 +42,7 @@ import {
 import { handleTaskAcknowledgement as processTaskAcknowledgement } from "./src/task-acknowledgement.js";
 import { handleTaskDone } from "./src/task-done.js";
 import { isBotAddressed } from "./src/message-mentions.js";
+import { createNoPicFlow } from "./src/no-pic-flow.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
 import { parseConfirmationButtonValue } from "./src/confirmation-routing.js";
 import {
@@ -160,6 +161,7 @@ const feedbackBot = {
 };
 const feedbackDrafts = new Map();
 const feedbackFlow = createFeedbackFlow(feedbackBot, { updateProcessing, drafts: feedbackDrafts });
+const noPicFlow = createNoPicFlow({ seatalk, googleSheets, updateProcessing });
 
 const authAllowlist = createAllowlist({
   path: resolve(root, process.env.AUTH_ALLOWLIST_PATH || ".auth/allowlist.json"),
@@ -1107,6 +1109,8 @@ async function processTask(record, { skipSheet = false } = {}) {
     return;
   }
 
+  if (await noPicFlow.processMessage(record, { skipSheet })) return;
+
   const session = getThreadSession(record);
   if (!session) return;
 
@@ -1503,6 +1507,7 @@ async function handleWebhook(request, response, context = tasksBot) {
   }
   if (!duplicate && record.parsed.kind === "interaction") {
     const action = parseConfirmationButtonValue(record.parsed.buttonValue);
+    if (action?.kind === "message_intent") void noPicFlow.handleClick(action, record);
     if (action?.kind === "confirm") void confirmTask(record.parsed.buttonValue, record);
     if (action?.kind === "task_ack") void acknowledgeTask(record.parsed.buttonValue, record);
     if (action?.kind === "task_done") void markTaskDone(record.parsed.buttonValue, record);

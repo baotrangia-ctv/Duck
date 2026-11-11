@@ -30,6 +30,12 @@ function buildTaskRow({ id, task, taskContent, pic, deadline, priority, status, 
 }
 
 class GoogleSheetsClient extends SheetsClient {
+  async listTasks() {
+    const token = await this.getAccessToken();
+    const values = await this.readValues(`${this.sheetName}!A2:I`, token);
+    return values.map((row, index) => sheetRowToTask(row, index + 2)).filter(Boolean);
+  }
+
   async findTaskById(taskId) {
     const normalizedId = String(taskId ?? "").trim();
     if (!/^\d+$/.test(normalizedId)) return null;

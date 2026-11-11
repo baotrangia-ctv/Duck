@@ -2,6 +2,20 @@ import { computeDeadlineStatus } from "./deadline-status.js";
 
 const DEFAULT_BASE_URL = "https://openapi.seatalk.io";
 
+function buildTaskIntentMenu(menuId) {
+  return {
+    tag: "interactive_message",
+    interactive_message: { elements: [
+      { element_type: "title", title: { text: "Bạn muốn bot hỗ trợ gì?" } },
+      { element_type: "button_group", button_group: [
+        ["link", "Bạn muốn cung cấp link task hiện tại?"],
+        ["list", "Bạn muốn cung cấp danh sách tasks theo yêu cầu?"],
+        ["assign", "Bạn muốn assign task?"],
+      ].map(([choice, text]) => ({ button_type: "callback", text, value: `task-intent:${menuId}:${choice}` })) },
+    ] },
+  };
+}
+
 function asNonEmptyString(value) {
   const text = String(value ?? "").trim();
   return text || null;
@@ -492,6 +506,7 @@ class SeaTalkClient {
 }
 
 export {
+  buildTaskIntentMenu,
   SeaTalkClient,
   buildConfirmationMessage,
   buildConfirmedMessage,

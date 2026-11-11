@@ -1,5 +1,7 @@
 function parseConfirmationButtonValue(buttonValue) {
   const value = String(buttonValue || "").trim();
+  const intentMatch = value.match(/^task-intent:([a-f0-9]{32}):(link|list|assign)$/);
+  if (intentMatch) return { kind: "message_intent", menuId: intentMatch[1], choice: intentMatch[2] };
   const taskDoneMatch = value.match(/^task:done:(\d+)$/);
   if (taskDoneMatch) return { kind: "task_done", taskId: Number(taskDoneMatch[1]) };
   const taskAckMatch = value.match(/^task:ack:(\d+)$/);

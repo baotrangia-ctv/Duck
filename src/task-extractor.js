@@ -861,6 +861,7 @@ export {
   extractJson,
   extractDeadlineText,
   extractPayloadHints,
+  getReferenceDate,
   extractLabeledFields,
   normalizeDeadline,
   normalizeStatus,

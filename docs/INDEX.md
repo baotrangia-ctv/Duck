@@ -88,3 +88,9 @@
 | P0 / P1 / P2 | Urgent / important / normal priority values written to the Sheet. |
 | Confirmation card | SeaTalk interactive_message showing a draft with priority/deadline quick picks and a Confirm callback. |
 | Assignment notification | Direct SeaTalk message to the PIC after a successful Sheet write. |
+
+No-PIC routing: `src/message-intent.js` owns pure classification, filters and list formatting;
+`src/no-pic-flow.js` owns bounded menus and injected read-only delivery.
+`test/message-intent.test.js` covers classification/filter/calendar tables;
+`test/server-intent.test.js` runs actual server orchestration/webhook functions with offline
+SeaTalk/Sheets fakes, menu identity/expiry/cap, list read path, mention gate and unchanged routes.

@@ -159,3 +159,30 @@ Mention-specific event delivery also attests a routing mention without person id
 thread deliveries without a bot identity fail closed. Subscriber DMs and button clicks continue
 to work; click identity checks are unchanged. Ignored messages have ignored_no_mention state
 and remain visible through the existing dashboard/SSE path. Feedback routing is unchanged.
+
+## No-PIC triage
+
+Tasks routes addressed messages before creating any draft:
+
+    verified bot mention / subscriber DM
+      -> reminder command / quoted draft or task / Task ID update: existing route
+      -> list request (person mentions are filters): read-only task listing
+      -> explicit assignment PIC: existing task draft route
+      -> Sheet link request: link or Vietnamese configuration notice
+      -> anything else: three-choice intent menu; no draft or Sheet access
+
+The list choice asks for filters; the next mentioned request, such as `@bot list task P0
+chưa xong`, is independently classified. Assignment help shows `@bot @PIC nội dung task,
+deadline, priority`. The new additive grammar is `task-intent:<32 lowercase hex>:link|list|assign`;
+existing task/feedback values are unchanged. Only the original sender can click, failing
+closed for absent identity. Menus expire after 15 minutes, prune on access, and cap at 500.
+
+Lists support TODO, IN PROGRESS, DONE, NOT DO, open tasks, PIC, creator, priority and deadline
+scopes (overdue, today, Monday–Sunday this week, month). “Của tôi/mình” uses the sender email.
+A verified person mention/email is a list filter; a bare name matches an email local part.
+Overdue excludes DONE/NOT DO. “DONE tuần này” filters deadline, since A–I has no completion-date
+column. The Vietnam calendar supplies dates. Results sort by deadline then ID, show up to 15
+lines (#ID, task, PIC, status, deadline, priority), and include the remainder count plus Sheet
+link when truncated. No Creator/timestamp columns are exposed in results. Listings work with
+writes disabled and require configured/authorized Sheets; they only read A2:I. No new env
+variables or gid lookup are required. Restart loses menus; users can mention the bot again.

@@ -19,6 +19,7 @@ function serverFunction(name, nextName, globals) {
 function setup() {
   const patches = [], replies = [], sent = [], remembered = [];
   const globals = {
+    noPicFlow: { processMessage: async () => false },
     parseReminderCommand, handleTaskReminder, detectTaskIntent,
     updateProcessing: (record, patch) => patches.push(patch),
     sendSheetUpdateText: async (record, text) => replies.push(text),

@@ -55,7 +55,7 @@ test("server wires bot-specific credentials, signing gates and Sheet ranges thro
     feedbackConfiguration, isLoopbackHost: () => true, root: ".", resolve: (...parts) => parts.join("/"),
     SeaTalkClient: Client, GoogleSheetsClient: Client, FeedbackSheetsClient: Client,
     GoogleServiceAccountTokenProvider: class {}, createTaskExtractor: () => ({}), createFeedbackExtractor: () => ({}),
-    createFeedbackFlow: () => ({}), updateProcessing() {}, console: { info() {}, warn() {}, error() {} },
+    createFeedbackFlow: () => ({}), createNoPicFlow: () => ({}), updateProcessing() {}, console: { info() {}, warn() {}, error() {} },
   });
   assert.equal(result.tasksBot.seatalk.appSecret, "tasks-secret");
   assert.equal(result.tasksBot.seatalk.accessToken, "tasks-token");
