@@ -250,11 +250,13 @@ Task deadlines are stored and displayed as MM/DD/YYYY; Vietnamese chat input rem
    and authorization. Gates report failed (missing email), paused, not_configured or auth_required.
    Append failures report failed. No task session, clarification, chat revision, reminders,
    assignment DM, acknowledgement or DONE behavior is invoked.
-6. Confirm queues one max(No)+1 append in the feedback Sheet; Priority=P2 and Status=OPEN.
+6. Confirm queues one A2:J read to derive max(No)+1 and compare descriptions, then appends A:J; Priority=P2 and Status=OPEN.
+   Only the new row gets a duplicate Note (up to three No values); no match leaves J empty.
+   Duplicates never prevent writing. The completed card and dashboard show the matching No values.
    State becomes written before replacing the card with a button-free card showing No.
    Concurrent/repeated clicks cannot append again within this process.
 7. `/api/feedback/test-message` is owner-only and extracts a preview without card, draft or
-   Sheet write. `/api/feedback/google/status` is readable by owner/viewer and adds botEnabled
+   Sheet read or write. `/api/feedback/google/status` is readable by owner/viewer and adds botEnabled
    to the familiar status shape. Existing `/api/google/status` stays unchanged.
 
 | Value | Action |
@@ -271,4 +273,4 @@ feed, table, callback URL and Sheets status by bot. Clearing history clears both
 
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
 
-Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:J`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

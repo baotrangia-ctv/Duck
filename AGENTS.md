@@ -39,7 +39,8 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | src/feedback-extractor.js | Rules and optional provider feedback classification |
 | src/feedback-flow.js | Sender-only feedback drafts, confirmation queue and write gates |
 | src/feedback-card.js, src/feedback-routing.js | Feedback card and separate fb: callback grammar |
-| src/feedback-sheets.js | Feedback A–I rows and Vietnam-local Created At |
+| src/feedback-sheets.js | Feedback A–J rows and Vietnam-local Created At |
+| src/feedback-duplicates.js | Pure deterministic duplicate hints for feedback Note |
 | src/env-names.js | Shared Tasks legacy-name resolver; server and deployment tooling |
 | src/sheet-text.js | Literal text protection for USER_ENTERED Sheet cells |
 | src/sheets-client.js | Shared Sheets transport, access checks and write queue |
@@ -101,7 +102,7 @@ See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.
   minimal deployment profile, while optional overrides live in docs/integrations-and-config.md.
 - Keep rules/*.md, deterministic extraction code, EXTRACTION_PROMPT examples, fixtures, and
   tests aligned. Rule files are loaded when task-extractor.js is imported; restart the server.
-- Preserve both Google Sheet A–I contracts (Tasks and Feedback), task button-value grammar, endpoint meanings, and
+- Preserve Google Sheet contracts (Tasks A–I and Feedback A–J), task button-value grammar, endpoint meanings, and
   authorization behavior unless deliberately making a breaking change.
 - Dashboard and API routes require a signed session and a current allowlist role. CORS headers
   are not sent; mutating dashboard requests validate Origin against Host.

@@ -107,6 +107,7 @@ function createFeedbackFlow(context, { updateProcessing, drafts = new Map(), now
     try {
       const result = await context.sheets.appendFeedback(draft);
       draft.no = result.no;
+      draft.duplicateOf = result.duplicateOf || [];
       draft.state = "written";
       draft.writtenAt = Number(now());
       updateProcessing(draft.record, { extraction: { no: result.no }, sheet: { status: "written", ...result, error: "" } });

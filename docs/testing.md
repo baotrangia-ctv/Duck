@@ -20,7 +20,8 @@ compares fixture expectations for deadline, priority, and task.
 | test/feedback-config.test.js | Disabled/incomplete feedback settings and non-loopback signing-secret guard |
 | test/feedback-extractor.test.js, fixtures/feedback-cases.json | All categories/types, mention stripping, empty content, references and fake provider fallback |
 | test/feedback-card.test.js | Suggested type marks, button-free completion and isolated callback grammar |
-| test/feedback-sheets.test.js | A:I rows, fixed defaults, Vietnam date boundary, queued max(No)+1 and failure recovery |
+| test/feedback-duplicates.test.js | Exact/normalized/containment/Jaccard matches, threshold, Type gate, invalid rows, ranking and cap |
+| test/feedback-sheets.test.js | A:J rows, single-read duplicate hints, concurrent detection, formula protection, fixed defaults, Vietnam date boundary, queued max(No)+1 and failure recovery |
 | test/server-feedback.test.js | Actual webhook/HTTP handler functions in VM with fakes: per-bot signatures, dedupe, 503, sender checks, type redraw, repeated confirms, gates, dry run, thread filtering and redraw failures |
 | test/dashboard-feedback.test.js | DOM fakes: owner/viewer actions, tab routing/storage/keyboard, filtering, escaping, per-tab status and bot-tagged SSE |
 | test/task-extractor.test.js | JSON parsing, prompt, deterministic and mocked LLM extraction, deadlines, priorities, revisions, card builders, SeaTalk calls and auth |
@@ -96,4 +97,4 @@ still requires `npm run eval:extract -- --provider rules` after policy/extractio
 Packaging/device tests use temporary fake configuration only, including the optional feedback
 credential group and shared provider retention. They never package the developer's credentials.
 
-Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:J`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.

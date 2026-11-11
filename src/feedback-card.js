@@ -11,6 +11,7 @@ function buildFeedbackCard(draft, { completed = false } = {}) {
       `**Loại:** ${draft.type}`,
       "**Ưu tiên:** P2",
       "**Trạng thái:** OPEN",
+      ...(completed && draft.duplicateOf?.length ? [`Có thể trùng với No ${draft.duplicateOf.join(", ")}`] : []),
     ].join("\n") } },
   ];
   if (!completed) elements.push(

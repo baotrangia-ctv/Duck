@@ -32,5 +32,5 @@ test("feedback accepts only its own pre-issued token and preserves its range", (
   assert.equal(config.enabled, true);
   assert.equal(config.accessToken, "feedback-only");
   assert.equal(config.range, "Feedback!A:I");
-  assert.equal(feedbackConfiguration({ accessToken: "feedback-only", spreadsheetId: "sheet" }, { loopback: true }).range, "A:I");
+  assert.equal(feedbackConfiguration({ accessToken: "feedback-only", spreadsheetId: "sheet" }, { loopback: true }).range, "A:J");
 });

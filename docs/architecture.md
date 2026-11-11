@@ -56,7 +56,8 @@ README/source mismatch in [gotchas](gotchas.md).
 | src/feedback-extractor.js | message-mentions.js, node:fs | Closed category/type enums, rule policy and optional providers |
 | src/feedback-flow.js | feedback-card.js, feedback-routing.js, confirmation-auth.js, feedback-sheets.js | Independent sender-only feedback draft lifecycle |
 | src/feedback-card.js, src/feedback-routing.js | No project modules | Feedback cards and additive callback grammar |
-| src/feedback-sheets.js | sheets-client.js | Feedback row contract and Vietnam-local date |
+| src/feedback-duplicates.js | No project modules | Pure normalization, containment and Jaccard duplicate hints |
+| src/feedback-sheets.js | sheets-client.js, sheet-text.js, feedback-duplicates.js | Feedback row contract and Vietnam-local date |
 | src/sheets-client.js | No project modules | Shared REST transport, access checks, numeric IDs and serialization |
 | src/message-mentions.js | No project modules | Verified leading mention spans, shared with reminders |
 | src/google-service-account.js | node:crypto, node:fs | Loads a service-account key, signs JWT assertions and caches access tokens |
@@ -142,3 +143,6 @@ trigger another append. A failed append returns to draft for an explicit retry. 
 a transport failure after Google committed a write can leave its outcome uncertain; there is no
 durable cross-process idempotency key. The shared transport owns one queue per client, not one
 queue across the two different spreadsheets or across replicas.
+
+Feedback appends A:J. One queued A2:J read derives numbering and up to three duplicate hints
+for new-row Note only; duplicateOf travels in the Sheet result to the completed card and dashboard.

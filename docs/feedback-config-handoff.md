@@ -16,7 +16,7 @@ commit or paste credential values into reports. Supply the entire app/Sheet grou
 | FEEDBACK_SEATALK_ACCESS_TOKEN | Optional pre-issued Feedback app token instead of app ID/secret |
 | FEEDBACK_SEATALK_SIGNING_SECRET | The same app's Event Callback Signing Secret; required for public binding |
 | FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID | New Sheet URL's segment between `/spreadsheets/d/` and the next slash; a full URL is also accepted |
-| FEEDBACK_GOOGLE_SHEETS_RANGE | Optional A:I write range (default `A:I`) |
+| FEEDBACK_GOOGLE_SHEETS_RANGE | Optional A:J write range (default `A:J`) |
 | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Exact worksheet/tab name; default `Sheet1` |
 | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | `false` while preparing; `true` only when ready to append confirmed feedback |
 | FEEDBACK_EXTRACTOR | `rules` by default; optional `chatflow`, `compass` or `auto` using existing CHATFLOW_* / COMPASS_* settings |
@@ -45,10 +45,10 @@ The packager requires a signing secret and spreadsheet ID plus app ID/secret or 
 ## New Sheet and date migration
 
 Create the worksheet named by FEEDBACK_GOOGLE_SHEETS_SHEET_NAME (default `Sheet1`). Manually
-set A1:I1, in this exact order:
+set A1:J1, in this exact order:
 
 ```text
-No, Name, Category, Created At, Description, Reference (Image/Video), Type, Priority, Status
+No, Name, Category, Created At, Description, Reference (Image/Video), Type, Priority, Status, Note
 ```
 
 Share the new spreadsheet with the existing service account's `client_email` as **Editor**.
@@ -103,3 +103,20 @@ and the month-first deadline migration. These deployment/live-write checks remai
 Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matching `mm/dd/yyyy`; ISO `yyyy-mm-dd` remains supported. Chat extraction input remains day-first.
 
 Tasks settings now use `TASKS_SEATALK_*` and `TASKS_GOOGLE_SHEETS_*`; see the [legacy migration table](integrations-and-config.md#legacy-names). Feedback never inherits legacy Tasks credentials.
+
+## Duplicate Note migration
+
+Add `Note` manually in J1 before rollout. Feedback now appends ten columns (A:J);
+A:I values and the Tasks A:I contract are unchanged. Update any explicit feedback range
+override that ends at I to include J; explicit overrides are still honored. Code never writes headers.
+Only the new row receives a Vietnamese hint such as `Có thể trùng với No 12, 15`;
+no match leaves J empty. Existing rows are never modified and a duplicate never blocks an append.
+
+The queued A2:J read supplies both max(No)+1 and duplicate candidates. Matching spans every
+Status and sender, ignores missing/non-numeric No or empty Description, and strips Sheet literal
+prefixes. It folds case/diacritics/punctuation, drops a small Vietnamese/English stopword list
+and tokens shorter than two characters. Exact matches score 1; containment with at least four
+meaningful tokens in the shorter text scores 0.95; token Jaccard >= 0.6 requires equal Type.
+The pure matcher accepts threshold and requireSameType overrides; runtime uses these defaults.
+At most three unique matches are ranked by score then descending No. These are review hints,
+not semantic guarantees; common wording can match and paraphrases can be missed.

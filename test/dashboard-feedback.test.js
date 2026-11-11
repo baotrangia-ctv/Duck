@@ -41,6 +41,16 @@ function setup({ role = "owner", hash = "#tasks", remembered = "tasks" } = {}) {
 
 const record = (bot, description) => ({ id: "same", bot, receivedAt: "2026-11-06T05:00:00Z", parsed: { kind: "message", title: description }, processing: { extraction: { status: bot === "tasks" ? "complete" : "extracted", description, taskContent: description, type: "BUG", name: "u@example.com", category: "UI/UX", createdAt: "11/06/2026" }, sheet: { status: "awaiting_confirmation" }, confirmation: { status: "sent" } } });
 
+test("feedback duplicate note appears in the dashboard feed and table only for feedback", async () => {
+  const s = setup(); await new Promise((resolve) => setImmediate(resolve));
+  const item = record("feedback", "Duplicate");
+  item.processing.sheet = { status: "written", duplicateOf: [12, 15] };
+  s.api.applySnapshot([item]);
+  s.api.selectTab("feedback");
+  assert.match(s.node("#feedbackTableBody").innerHTML, /Có thể trùng với No 12, 15/);
+  assert.match(s.node("#feed").children[0].innerHTML, /Có thể trùng với No 12, 15/);
+});
+
 test("dashboard tabs filter metrics, feed and table and escape feedback text", async () => {
   const s = setup(); await new Promise((resolve) => setImmediate(resolve));
   s.api.applySnapshot([record("tasks", "Task only"), record("feedback", "<img onerror=evil>Feedback only")]);

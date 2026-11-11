@@ -252,4 +252,8 @@ Reminder Sheet reads use month-first `mm/dd` in the current Vietnam year, matchi
 
 Feedback drafts expire after 24 hours; written drafts remain for 10 minutes so repeated confirmations redraw without appending. Message/click activity prunes expired entries and releases record/payload references; no background timer is used. In-flight clicks/writes finish before pruning.
 
-Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:I`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+Tasks configuration uses `TASKS_SEATALK_*` / `TASKS_GOOGLE_SHEETS_*`; `TASK_EXTRACTOR` stays unchanged. Feedback uses its own `FEEDBACK_*` credentials, optional `FEEDBACK_SEATALK_ACCESS_TOKEN`, and `FEEDBACK_GOOGLE_SHEETS_RANGE` (default `A:J`). Legacy Tasks names remain accepted only through `src/env-names.js` with one names-only warning; new names take precedence and ZIPs emit only new names. Shared provider, service-account, OAuth/auth and `SEATALK_API_BASE_URL` settings remain unprefixed. See `docs/integrations-and-config.md` for the migration table.
+
+Feedback writes now use A:J (Tasks remain A:I). Add Note in J1 manually and extend explicit
+feedback range overrides through J. Duplicate hints never reject a report or modify existing rows;
+matching and numbering share one queued A2:J read, with only process-local serialization.

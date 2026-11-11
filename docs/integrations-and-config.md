@@ -38,7 +38,7 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Feedback | FEEDBACK_SEATALK_ACCESS_TOKEN | empty | Alternative to app ID/secret | Pre-issued token for Feedback only |
 | Feedback | FEEDBACK_SEATALK_SIGNING_SECRET | empty | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID | empty | Optional group | Separate feedback app/Sheet; shared service account |
-| Feedback | FEEDBACK_GOOGLE_SHEETS_RANGE | A:I | No | Feedback nine-column write range |
+| Feedback | FEEDBACK_GOOGLE_SHEETS_RANGE | A:J | No | Feedback ten-column write range; explicit overrides remain supported |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | false | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_EXTRACTOR | rules | Optional group | Separate feedback app/Sheet; shared service account |
@@ -249,7 +249,7 @@ public binding additionally requires its signing secret. Incomplete configuratio
 only feedback and logs a configuration-incomplete line. Packaging is stricter: selecting
 any feedback variable requires the signing secret and spreadsheet ID plus app ID/secret or a Feedback pre-issued token together.
 
-Manually create A1:I1 (the app never writes headers):
+Manually create A1:J1 (the app never writes headers):
 
 | Column | Header | Value |
 |---|---|---|
@@ -262,6 +262,7 @@ Manually create A1:I1 (the app never writes headers):
 | G | Type | BUG, IMPROVEMENT or FEATURE REQUEST, confirmed by sender |
 | H | Priority | P2 |
 | I | Status | OPEN |
+| J | Note | Optional duplicate hint naming up to three existing No values; empty when unmatched |
 
 Share the spreadsheet with the existing service-account email as Editor. Writes use
 USER_ENTERED, so verify the Sheet locale parses ambiguous month-first dates correctly.
@@ -295,7 +296,7 @@ The ZIP always emits new names; the owner's local file is never rewritten.
 `HOST`, `PORT`, `GOOGLE_SERVICE_ACCOUNT_KEY_PATH`, `GOOGLE_OAUTH_*`, `AUTH_*`, `CHATFLOW_*`,
 `COMPASS_*` and `HOLIDAY_DATES`. The SeaTalk base URL applies to both clients.
 Existing `FEEDBACK_*` names are unchanged. New optional `FEEDBACK_SEATALK_ACCESS_TOKEN`
-is an alternative to that bot's app ID/secret; `FEEDBACK_GOOGLE_SHEETS_RANGE` defaults to `A:I`.
+is an alternative to that bot's app ID/secret; `FEEDBACK_GOOGLE_SHEETS_RANGE` defaults to `A:J`.
 Each enabled public bot requires its own signing secret and Sheet ID plus either matching app
 credentials or its own pre-issued token. Partial groups fail packaging before any ZIP is created.
 

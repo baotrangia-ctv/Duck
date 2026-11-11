@@ -1,5 +1,5 @@
 function feedbackConfiguration(input = {}, { loopback = false, warn = (message) => console.warn(message) } = {}) {
-  const { appId = "", appSecret = "", accessToken = "", signingSecret = "", spreadsheetId = "", sheetName = "Sheet1", range = "A:I", writeEnabled = "false", provider = "rules" } = input;
+  const { appId = "", appSecret = "", accessToken = "", signingSecret = "", spreadsheetId = "", sheetName = "Sheet1", range = "A:J", writeEnabled = "false", provider = "rules" } = input;
   const configured = Boolean((accessToken.trim() || (appId.trim() && appSecret.trim())) && spreadsheetId.trim());
   if (!configured && Object.values(input).some((value) => String(value || "").trim())) {
     const groups = [
@@ -14,7 +14,7 @@ function feedbackConfiguration(input = {}, { loopback = false, warn = (message) 
   if (configured && !loopback && !signingSecret.trim()) {
     throw new Error("FEEDBACK_SEATALK_SIGNING_SECRET is required when feedback is enabled off loopback.");
   }
-  return { appId, appSecret, accessToken, signingSecret, range: range || "A:I", spreadsheetId, sheetName: sheetName || "Sheet1", provider: provider || "rules", writeEnabled: String(writeEnabled).toLowerCase() === "true", enabled: configured };
+  return { appId, appSecret, accessToken, signingSecret, range: range || "A:J", spreadsheetId, sheetName: sheetName || "Sheet1", provider: provider || "rules", writeEnabled: String(writeEnabled).toLowerCase() === "true", enabled: configured };
 }
 
 export { feedbackConfiguration };

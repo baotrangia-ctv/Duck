@@ -99,7 +99,8 @@ function processingMarkup(result, bot = "tasks", compact = false) {
   const sheetStatus = sheet.status || "queued";
   const value = (field) => field ? escapeHtml(field) : "—";
   const error = extraction.error || sheet.error || confirmation.error;
-  if (compact) return `<div class="processing-summary">${escapeHtml(sheetLabels[sheetStatus] || sheetStatus)}<br>${escapeHtml(confirmationLabels[confirmation.status] || confirmation.status || "—")}${error ? `<p class="task-error">${escapeHtml(error)}</p>` : ""}</div>`;
+  const duplicateNote = bot === "feedback" && sheet.duplicateOf?.length ? `<p>${escapeHtml(`Có thể trùng với No ${sheet.duplicateOf.join(", ")}`)}</p>` : "";
+  if (compact) return `<div class="processing-summary">${escapeHtml(sheetLabels[sheetStatus] || sheetStatus)}<br>${escapeHtml(confirmationLabels[confirmation.status] || confirmation.status || "—")}${duplicateNote}${error ? `<p class="task-error">${escapeHtml(error)}</p>` : ""}</div>`;
   const feedbackFields = bot === "feedback" ? `<div class="task-fields">
     ${[["NO", extraction.no], ["NAME", extraction.name], ["CATEGORY", extraction.category], ["CREATED AT", extraction.createdAt], ["DESCRIPTION", extraction.description], ["REFERENCE", extraction.references?.join("\n") || "N/A"], ["TYPE", extraction.type], ["PRIORITY", "P2"], ["STATUS", "OPEN"]].map(([label, field]) => `<div><span>${label}</span><strong>${value(field)}</strong></div>`).join("")}
   </div>` : "";
@@ -117,6 +118,7 @@ function processingMarkup(result, bot = "tasks", compact = false) {
     ${bot === "feedback" ? "" : `<div class="sheet-status">CreatedAt: <b>${value(extraction.createdAt)}</b> · UpdatedAt: <b>${value(extraction.updatedAt)}</b></div>`}
     <div class="sheet-status">Google Sheet: <b>${escapeHtml(sheetLabels[sheetStatus] || sheetStatus)}</b>${sheet.rowNumber ? ` · dòng ${escapeHtml(sheet.rowNumber)}` : ""}</div>
     ${result.confirmation ? `<div class="sheet-status">SeaTalk: <b>${escapeHtml(confirmationLabels[result.confirmation.status] || result.confirmation.status || "—")}</b></div>` : ""}
+    ${duplicateNote}
     ${error ? `<p class="task-error">${escapeHtml(error)}</p>` : ""}
   </div>`;
 }

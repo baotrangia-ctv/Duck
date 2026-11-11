@@ -218,3 +218,17 @@ test("feedback health exposes extractor fields without task names", async () => 
   assert.equal("taskExtractionConfigured" in response.data.feedback, false);
   assert.equal(response.data.taskExtractor, "rules");
 });
+
+
+test("duplicate confirmation card and dashboard record mention matching No values only when present", async () => {
+  for (const duplicateOf of [[], [12, 15]]) {
+    const s = setup();
+    s.context.sheets.appendFeedback = async () => ({ no: 20, duplicateOf });
+    await s.webhook(mention());
+    const draft = [...s.globals.feedbackFlow.drafts.values()][0];
+    await s.webhook(click(`fb:confirm:${draft.draftId}`));
+    assert.deepEqual(draft.record.processing.sheet.duplicateOf, duplicateOf);
+    const text = s.redrawn.at(-1).card.interactive_message.elements[1].description.text;
+    assert.equal(text.includes("Có thể trùng với No 12, 15"), duplicateOf.length > 0);
+  }
+});
