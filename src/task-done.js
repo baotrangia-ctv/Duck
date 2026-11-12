@@ -1,3 +1,4 @@
+import { notifyCreator } from "./creator-notification.js";
 import { isTaskAcknowledgementAuthorized } from "./confirmation-auth.js";
 import { buildTaskDoneMessage } from "./seatalk.js";
 
@@ -13,7 +14,11 @@ async function sendNotice(record, seatalk, content) {
   }
 }
 
-async function finishDoneCard(task, record, { seatalk, updateProcessing }, status, result = {}) {
+async function finishDoneCard(task, record, { seatalk, updateProcessing, findInMemoryTask }, status, result = {}) {
+  const creatorNotice = status === "done" && result.updated === true
+    ? await notifyCreator(task, record, seatalk, findInMemoryTask,
+      `🎉 ${task.pic} đã hoàn thành task #${task.id}: ${task.task} (Deadline: ${task.deadline}, Priority: ${task.priority}). Trạng thái: DONE.`)
+    : null;
   const messageId = record?.parsed?.messageId || null;
   let cardError = "";
   try {
@@ -31,7 +36,7 @@ async function finishDoneCard(task, record, { seatalk, updateProcessing }, statu
       taskId: task.id, task: task.task, taskContent: task.task, pic: task.pic,
       deadline: task.deadline, priority: task.priority, taskStatus: "DONE", updatedAt: task.updatedAt,
     },
-    confirmation: { status, messageId, error: [cardError, noticeError].filter(Boolean).join(" ") },
+    confirmation: { status, messageId, ...(creatorNotice ? { creatorNotification: creatorNotice.status } : {}), error: [cardError, noticeError, creatorNotice?.error].filter(Boolean).join(" ") },
   });
   return { handled: true, done: true, unchanged: status === "already_done", taskId: task.id, messageId };
 }

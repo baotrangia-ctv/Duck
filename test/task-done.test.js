@@ -141,3 +141,35 @@ test("write failure is reported and a later click can retry", async () => {
   context.deps.googleSheets.updateTaskIfStatus = write;
   assert.equal((await handleTaskDone(42, context.record, context.deps)).done, true);
 });
+
+
+test("DONE notifies Creator once and isolates recipient and delivery failures", async () => {
+  for (const mode of ["sent", "email_self", "code_self", "empty", "unresolved", "failed", "write_failed", "cas", "forbidden", "missing", "paused"]) {
+    const c = setup();
+    c.deps.seatalk.getEmployeeCodeByEmail = async () => mode === "unresolved" ? null : "CREATOR";
+    c.deps.findInMemoryTask = () => mode === "code_self" ? { creatorEmployeeCode: "PIC" } : null;
+    if (mode === "email_self") c.task.creator = "PIC@EXAMPLE.COM";
+    if (mode === "empty") c.task.creator = "";
+    if (mode === "failed") c.deps.seatalk.sendSingleChat = async () => { throw new Error("creator DM failed"); };
+    if (mode === "write_failed") c.deps.googleSheets.updateTaskIfStatus = async () => { throw new Error("write failed"); };
+    if (mode === "cas") c.deps.googleSheets.updateTaskIfStatus = async () => ({ updated: false });
+    if (mode === "forbidden") c.record.parsed.email = "other@example.com";
+    if (mode === "missing") c.deps.googleSheets.findTaskById = async () => null;
+    if (mode === "paused") c.deps.googleSheetsWriteEnabled = false;
+    await handleTaskDone(42, c.record, c.deps);
+    const confirmation = c.patches.at(-1).confirmation;
+    if (["sent", "email_self", "code_self", "empty", "unresolved", "failed"].includes(mode)) {
+      assert.equal(c.task.status, "DONE", mode);
+      assert.equal(c.cards.length, 1, mode);
+      assert.equal(confirmation.creatorNotification, ({ email_self: "skipped_self", code_self: "skipped_self", empty: "skipped_unresolved", unresolved: "skipped_unresolved" })[mode] || mode, mode);
+    }
+    if (mode === "failed") assert.match(confirmation.error, /creator DM failed/);
+    const creatorDMs = () => c.notices.filter(({ code }) => code === "CREATOR");
+    assert.equal(creatorDMs().length, mode === "sent" ? 1 : 0, mode);
+    if (mode === "sent") {
+      assert.match(creatorDMs()[0].message.text.content, /đã hoàn thành task #42: Báo cáo.*Trạng thái: DONE/);
+      await handleTaskDone(42, c.record, c.deps);
+      assert.equal(creatorDMs().length, 1);
+    }
+  }
+});

@@ -94,3 +94,5 @@ No-PIC routing: `src/message-intent.js` owns pure classification, filters and li
 `test/message-intent.test.js` covers classification/filter/calendar tables;
 `test/server-intent.test.js` runs actual server orchestration/webhook functions with offline
 SeaTalk/Sheets fakes, menu identity/expiry/cap, list read path, mention gate and unchanged routes.
+
+- `src/creator-notification.js` — shared acknowledgement/DONE Creator recipient resolution and best-effort DM.

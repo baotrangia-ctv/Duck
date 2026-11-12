@@ -109,3 +109,6 @@ Deadline regressions include 26 period expressions across normalizeDeadline, pro
 fallback and rules extraction, plus explicit-label precedence, leap years, calendar rollovers,
 a Vietnam midnight transition in a long-lived extractor, and fake-provider prompt anchors.
 The rules evaluator includes 73 fixtures; no live LLM or external service was called.
+
+DONE regression tests cover one-time Creator delivery, self email/code, empty/unresolved Creator,
+DM failure isolation, authorization, write failure, missing row, paused writes and CAS misses.

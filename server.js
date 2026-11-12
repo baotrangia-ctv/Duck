@@ -1162,6 +1162,7 @@ async function markTaskDone(value, clickRecord) {
   if (action?.kind !== "task_done") return { handled: false };
   const result = await handleTaskDone(action.taskId, clickRecord, {
     googleSheets, googleSheetsWriteEnabled, seatalk, updateProcessing,
+    findInMemoryTask: findInMemoryTaskBySheetId,
   });
   if (result.messageId) rememberSheetMessage(result.messageId, action.taskId);
   return result;

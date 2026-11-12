@@ -335,3 +335,8 @@ are preserved, so previously sent menus still work. No extra button_group is add
 Natural list requests such as “các task chưa xong”, “task chưa hoàn thành”, “lọc tasks chưa
 done” and unaccented/NFD equivalents go directly to read-only listing without a menu click.
 Unfinished means all statuses except DONE and NOT DO; greeting/help requests still show the menu.
+
+Creator DONE notifications use the shared `src/creator-notification.js` resolver, also used
+by acknowledgement. Only a successful status write sends the Vietnamese completion DM;
+already-DONE, blocked, unauthorized, missing-row, failed-write and CAS-miss paths never send it.
+Self/unresolved recipients are skipped; DM failures are recorded without preventing card refresh.
