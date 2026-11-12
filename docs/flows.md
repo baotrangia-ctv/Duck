@@ -283,7 +283,8 @@ DM errors remain in confirmation.error without undoing the write or preventing c
 Tasks group/thread messages require a verified bot mention, including quoted updates, reminders
 and draft revisions: mention @bot again on every follow-up. Bare @name text is insufficient.
 Mention spans must match mentioned_list; explicit app_id/bot_id must match the receiving app.
-Mention-specific event delivery also attests a routing mention without person identity. Generic
+Mention-specific event delivery also attests a routing mention without employee code/email.
+Bot mentions may contain seatalk_id; that field alone is not a person marker. Generic
 thread deliveries without a bot identity fail closed. Subscriber DMs and button clicks continue
 to work; click identity checks are unchanged. Ignored messages have ignored_no_mention state
 and remain visible through the existing dashboard/SSE path. Feedback routing is unchanged.

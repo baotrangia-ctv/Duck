@@ -54,6 +54,37 @@ const textOf = (context) => context.sent.at(-1).message.text.content;
 const buttonsOf = (context) => context.sent.at(-1).message.interactive_message.elements[1].button_group;
 const click = (value, email = "sender@example.com") => ({ id: "click", parsed: { kind: "interaction", buttonValue: value, email } });
 
+test("real SeaTalk bot mentions with seatalk_id reach the no-PIC menu", async () => {
+  const parse = runInNewContext(`${declaration("parseSeaTalkEvent")}; parseSeaTalkEvent`);
+  const text = "@Duck Tasks bạn làm được gì";
+  for (const eventType of ["new_mentioned_message_received_from_group_chat", "new_mentioned_message_received_from_thread"]) {
+    const context = setup();
+    const payload = {
+      event_type: eventType, app_id: "app", event: {
+        group_id: "group", message: {
+          message_id: "source", thread_id: "", quoted_message_id: "",
+          sender: { seatalk_id: "sender-id", employee_code: "sender", email: "sender@example.com", sender_type: 1 },
+          text: { plain_text: text, mentioned_list: [{ username: "Duck Tasks", seatalk_id: "bot-id", employee_code: "", email: "", location: 0, length: 11 }] },
+        },
+      },
+    };
+    const item = { id: "real-shape", appId: payload.app_id, parsed: parse(payload), payload };
+    await context.webhook(item);
+    assert.equal(context.sent.length, 1, eventType);
+    assert.equal(buttonsOf(context).length, 3);
+    assert.equal(context.drafts.length, 0);
+    assert.equal(context.reads(), 0);
+    await context.webhook(item, true);
+    assert.equal(context.sent.length, 1);
+    const botMention = payload.event.message.text.mentioned_list[0];
+    for (const person of [{ email: "other@example.com" }, { employee_code: "other-code" }]) {
+      payload.event.message.text.mentioned_list[0] = { ...botMention, ...person };
+      await context.webhook(item);
+      assert.equal(context.sent.length, 1);
+    }
+  }
+});
+
 test("server routes link requests without drafts or Sheet reads, including missing configuration", async () => {
   const context = setup();
   await context.webhook(record("@bot cho mình link task"));

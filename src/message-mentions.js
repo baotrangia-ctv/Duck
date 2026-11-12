@@ -20,10 +20,10 @@ function isBotAddressed(record, botAppId = record?.appId) {
   return verifiedMentions(text, record.payload).some((mention) => {
     const appId = mention.app_id || mention.bot_id;
     if (appId) return Boolean(botAppId && appId === botAppId);
-    // Mention-event delivery attests the routing bot; person mentions have employee/email identity.
+    // Bot mentions also have seatalk_id; mention-event delivery attests the routing bot.
     return ["new_mentioned_message_received_from_group_chat", "new_mentioned_message_received_from_thread"].includes(type)
       && !mention.email && !mention.user_email && !mention.email_address
-      && !mention.employee_code && !mention.seatalk_id;
+      && !mention.employee_code;
   });
 }
 
