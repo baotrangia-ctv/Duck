@@ -171,6 +171,35 @@ or alter the header row. The client reads task rows from A2:I (header assumed on
 from A2:A. Appends and updates use valueInputOption=USER_ENTERED. appendQueue serializes reads/writes in one
 GoogleSheetsClient instance; it is not a distributed lock for multiple server instances.
 
+Task deadlines are sent as JSON numeric date serials (days since 1899-12-30), rather than
+locale-parsed date strings. JSON numbers remain numbers under USER_ENTERED; other A–I fields
+keep their existing input behavior. After every append or row update, a batchUpdate repeatCell
+sets only that row's D number format to DATE with pattern `MM/dd/yyyy`. The append response's
+updatedRange identifies the actual tab and row; sheet IDs are cached by tab title. Both calls
+remain inside the write queue. This keeps real dates available for Sheet sorting, formulas and
+filters, unlike literal text. It costs a formatting request per write and a metadata lookup on
+the first write to a tab. If formatting fails after the values request succeeds, the operation
+reports failure although the row already exists; inspect the Sheet before retrying an append
+to avoid a duplicate. A later row update reapplies the format.
+
+The old USER_ENTERED string writes depended on the Sheet locale, and inserted rows could show
+a bare serial when they lacked a date format. For owner setup/migration, select column D and
+set Format > Number > Custom date and time to `MM/dd/yyyy`. In File > Settings, use a
+month-first locale such as United States if entering `MM/DD/YYYY` dates manually. The bot's
+numeric writes and explicit format work independently of locale; manual ambiguous dates still
+follow that locale. Review existing day-first text and wrongly parsed dates manually before
+converting them; formatting cannot recover their intended month/day.
+Incomplete or invalid bot-written deadlines are apostrophe-prefixed literal text, preserving
+their visible value without locale parsing (including legacy no-year `mm/dd` deadlines).
+
+Reads normalize whole-day, five-digit serials in 2000–2099 (including numeric `46346` and text
+`"46346"`) to `MM/DD/YYYY` before cards, reminders and updates consume them. Valid existing
+`MM/DD/YYYY` and ISO date text remain readable. On the next row update, a recovered deadline
+is written as a numeric date and D receives the explicit format, healing the stored cell.
+There is no automatic bulk rewrite of old rows; formatting column D immediately fixes numeric
+date cells, while serials stored as text are healed by a bot update. Unrecognized values remain
+unchanged on read and may still produce `Chưa xác định Deadline` in reminders.
+
 For written tasks, the PIC or the Creator may edit Priority, Deadline, and Status. The Sheet
 row's Creator value is authoritative for ID-based and card updates; an empty Creator cell leaves
 edit permission with the PIC only. A Creator's card-confirmation DM is routed to the PIC.

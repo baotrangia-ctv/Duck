@@ -220,7 +220,19 @@ Ordered roughly by blast radius.
 - **Do:** Treat the README path as an example, not a portable path; use your current repository
   root instead.
 
-Deadline migration: convert existing DD/MM/YYYY task rows to MM/DD/YYYY and format column D accordingly. USER_ENTERED parsing depends on Sheet locale; the owner must verify ambiguous dates. Short no-year reminder values are month-first in the current Vietnam year.
+Deadline migration: legacy USER_ENTERED date strings depended on Sheet locale, and inserted
+rows without a date format could display a serial such as `46346`. Task writes now use JSON
+numeric date serials and explicitly format that row's D as DATE `MM/dd/yyyy` after each append
+or update, inside the write queue. Owners should set all of column D to that custom date format
+and choose a month-first Sheet locale (for example United States) for manual MM/DD/YYYY entry.
+Review/convert existing DD/MM/YYYY text and any wrongly parsed ambiguous dates manually;
+formatting alone cannot recover their intended date. Reads recover five-digit whole-day serials
+in 2000–2099 as MM/DD/YYYY for cards/reminders, and the next update writes a numeric date and
+reapplies the format. Numeric cells heal immediately when the owner formats D; serial text
+requires a row update. The value and format writes are separate requests: a formatting failure
+is reported after the row may already have been saved, so inspect before retrying an append.
+See [Google Sheets setup](integrations-and-config.md#google-sheets). Short no-year reminder
+values are month-first in the current Vietnam year.
 
 
 ## Feedback uses its own identity, configuration and transient state

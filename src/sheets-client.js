@@ -25,6 +25,7 @@ class SheetsClient {
     this.now = now;
     this.authorized = this.isConfigured();
     this.sheetAccessCache = null;
+    this.sheetIds = new Map();
     this.appendQueue = Promise.resolve();
   }
 
@@ -108,6 +109,19 @@ class SheetsClient {
     const response = await this.request(endpoint, token ? { token } : {});
     const data = await response.json();
     return Array.isArray(data.values) ? data.values : [];
+  }
+
+  async resolveSheetId(sheetName, token) {
+    if (!this.sheetIds.has(sheetName)) {
+      const endpoint = `${SHEETS_API}/${encodeURIComponent(this.spreadsheetId)}?fields=sheets.properties(sheetId,title)`;
+      const response = await this.request(endpoint, { token });
+      const data = await response.json();
+      for (const { properties } of data.sheets || []) {
+        if (Number.isInteger(properties?.sheetId)) this.sheetIds.set(properties.title, properties.sheetId);
+      }
+    }
+    if (!this.sheetIds.has(sheetName)) throw new Error("Không tìm thấy tab Google Sheet để định dạng Deadline.");
+    return this.sheetIds.get(sheetName);
   }
 
   enqueue(operation) {

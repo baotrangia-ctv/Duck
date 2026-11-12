@@ -210,6 +210,8 @@ test("Sheet update preserves the existing Creator when omitted from update field
   let requestBody;
   try {
     globalThis.fetch = async (url, options) => {
+      if (!options.method) return { ok: true, json: async () => ({ sheets: [{ properties: { sheetId: 0, title: "Sheet1" } }] }) };
+      if (options.method === "POST") return { ok: true };
       requestUrl = String(url);
       requestBody = JSON.parse(options.body);
       return { ok: true, json: async () => ({ updatedRange: "Sheet1!A2:I2" }) };
@@ -245,12 +247,14 @@ test("conditional Sheet status update re-reads before writing and preserves the 
   let currentStatus = "TODO";
   client.readValues = async (range) => {
     assert.equal(range, "Sheet1!A7:I7");
-    return [[42, "Task", "pic@example.com", "09/30/2026", "P1", currentStatus, "created", "old-updated", "creator@example.com"]];
+    return [[42, "Task", "pic@example.com", "46346", "P1", currentStatus, "created", "old-updated", "creator@example.com"]];
   };
   const originalFetch = globalThis.fetch;
   let requestBody;
   try {
     globalThis.fetch = async (_url, options) => {
+      if (!options.method) return { ok: true, json: async () => ({ sheets: [{ properties: { sheetId: 0, title: "Sheet1" } }] }) };
+      if (options.method === "POST") return { ok: true };
       requestBody = JSON.parse(options.body);
       return { ok: true, json: async () => ({ updatedRange: "Sheet1!A7:I7" }) };
     };
@@ -261,6 +265,8 @@ test("conditional Sheet status update re-reads before writing and preserves the 
     }, "TODO");
     assert.equal(result.updated, true);
     assert.equal(requestBody.values[0][5], "IN PROGRESS");
+    assert.equal(requestBody.values[0][3], 46346);
+    assert.equal(result.task.deadline, "11/20/2026");
     assert.equal(requestBody.values[0][8], "creator@example.com");
 
     currentStatus = "DONE";

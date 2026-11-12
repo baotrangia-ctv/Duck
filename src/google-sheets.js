@@ -1,4 +1,5 @@
 import { literalSheetText } from "./sheet-text.js";
+import { deadlineToSheetValue } from "./sheet-date.js";
 import { SheetsClient, normalizeSpreadsheetId } from "./sheets-client.js";
 import { findMatchingSheetTasks, sheetRowToTask } from "./sheet-task-updates.js";
 
@@ -20,7 +21,7 @@ function buildTaskRow({ id, task, taskContent, pic, deadline, priority, status, 
     Number.isInteger(id) ? id : "",
     literalSheetText(task || taskContent || ""),
     pic || "",
-    deadline || "",
+    deadlineToSheetValue(deadline),
     priority || "",
     status || "TODO",
     createdAt || "",
@@ -66,7 +67,29 @@ class GoogleSheetsClient extends SheetsClient {
     if (!this.isConfigured()) throw new Error("Google Sheets chưa sẵn sàng. Kiểm tra service account và quyền share Sheet.");
     const token = await this.getAccessToken();
     const taskId = await this.nextTaskId(token);
-    return { taskId, ...await this.appendValues(buildTaskRow({ ...task, id: taskId }), token) };
+    const result = await this.appendValues(buildTaskRow({ ...task, id: taskId }), token);
+    await this.formatTaskDeadline(result.rowNumber, result.updatedRange, token);
+    return { taskId, ...result };
+  }
+
+  async formatTaskDeadline(row, updatedRange, token) {
+    if (!Number.isInteger(row) || row < 2) {
+      throw new Error("Không xác định được dòng task để định dạng Deadline trong Google Sheet.");
+    }
+    const title = updatedRange.slice(0, updatedRange.lastIndexOf("!"));
+    const sheetName = title.startsWith("'") && title.endsWith("'")
+      ? title.slice(1, -1).replace(/''/g, "'") : title;
+    const sheetId = await this.resolveSheetId(sheetName || this.sheetName, token);
+    await this.request(`${SHEETS_API}/${encodeURIComponent(this.spreadsheetId)}:batchUpdate`, {
+      token,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: [{ repeatCell: {
+        range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 3, endColumnIndex: 4 },
+        cell: { userEnteredFormat: { numberFormat: { type: "DATE", pattern: "MM/dd/yyyy" } } },
+        fields: "userEnteredFormat.numberFormat",
+      } }] }),
+    });
   }
 
   async updateTask(rowNumber, task) {
@@ -126,6 +149,7 @@ class GoogleSheetsClient extends SheetsClient {
       }),
     });
     const data = await response.json();
+    await this.formatTaskDeadline(row, data.updatedRange || range, token);
     return { taskId: task.id ?? task.taskId ?? null, updatedRange: data.updatedRange || range, rowNumber: row };
   }
 }

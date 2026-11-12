@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseReminderCommand, computeDeadlineStatus, handleTaskReminder } from "../src/task-reminder.js";
+import { sheetRowToTask } from "../src/sheet-task-updates.js";
 
 test("reminder command accepts accents, mentions, mixed separators, deduplication and a 50-ID cap", () => {
   assert.deepEqual(parseReminderCommand("@Duck_Test Các task sau cần remind: #2,3 4; #2;5"), { taskIds: [2, 3, 4, 5] });
@@ -59,6 +60,17 @@ function dependencies() {
     now: () => "2026-10-27T05:00:00Z",
   };
 }
+
+test("reminder card displays and compares a legacy Sheet serial deadline", async () => {
+  const deps = dependencies();
+  deps.googleSheets.findTaskById = async () => sheetRowToTask([2, "Báo cáo", "pic@example.com", "46346", "P2", "TODO"], 3);
+  deps.now = () => "2026-11-19T05:00:00Z";
+  assert.deepEqual(await handleTaskReminder([2], {}, deps), { sent: [2], skipped: [], failed: [] });
+  const card = JSON.stringify(deps.sent[0].card);
+  assert.match(card, /11\/20\/2026/);
+  assert.match(card, /Còn 1 ngày đến Deadline/);
+  assert.doesNotMatch(card, /Chưa xác định Deadline/);
+});
 
 test("each task produces a separate DM even for the same PIC, and remembers card IDs", async () => {
   const deps = dependencies();

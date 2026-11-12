@@ -63,6 +63,9 @@ test("find, append, and update keep their Sheets API requests and A-I row shape"
     fetchImpl: async (url, options) => {
       requests.push({ url: String(url), ...options });
       const method = options.method || "GET";
+      if (method === "GET" && String(url).includes("?fields=sheets.properties")) {
+        return { ok: true, json: async () => ({ sheets: [{ properties: { sheetId: 42, title: "Sheet1" } }] }) };
+      }
       if (method === "GET" && String(url).includes("A2%3AI")) {
         return { ok: true, status: 200, json: async () => ({ values: [existingRow] }) };
       }
@@ -110,14 +113,74 @@ test("find, append, and update keep their Sheets API requests and A-I row shape"
   assert.equal(updatedRow.length, 9);
   assert.equal(updatedRow[0], 7);
   assert.equal(updatedRow[8], "creator@example.com");
+  assert.equal(appendedRow[3], 46296);
+  assert.equal(updatedRow[3], 46297);
+  const formats = requests.filter((request) => request.url.endsWith(":batchUpdate"));
+  assert.equal(formats.length, 2);
+  for (const [index, row] of [3, 2].entries()) {
+    assert.deepEqual(JSON.parse(formats[index].body).requests, [{ repeatCell: {
+      range: { sheetId: 42, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 3, endColumnIndex: 4 },
+      cell: { userEnteredFormat: { numberFormat: { type: "DATE", pattern: "MM/dd/yyyy" } } },
+      fields: "userEnteredFormat.numberFormat",
+    } }]);
+  }
+  assert.equal(requests.filter((request) => request.url.includes("?fields=sheets.properties")).length, 1);
   assert.ok(requests.every((request) => request.headers.Authorization === "Bearer access-token"));
 });
 
 
-test("task text neutralizes formula prefixes without changing other columns", () => {
+test("task text neutralizes formula prefixes while preserving the row contract", () => {
   for (const prefix of ["=", "+", "-", "@", "\t", "\r", ""]) {
     const text = prefix + "sample";
     assert.deepEqual(buildTaskRow({ id: 1, task: text, pic: "a@example.com", deadline: "10/25/2026", priority: "P2" })[0],
-      [1, prefix ? "'" + text : text, "a@example.com", "10/25/2026", "P2", "TODO", "", "", ""]);
+      [1, prefix ? "'" + text : text, "a@example.com", 46320, "P2", "TODO", "", "", ""]);
+  }
+});
+
+test("append formats the response tab and awaits formatting inside the write queue", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  let releaseFormat;
+  let formatStarted;
+  const started = new Promise((resolve) => { formatStarted = resolve; });
+  const gate = new Promise((resolve) => { releaseFormat = resolve; });
+  try {
+    globalThis.fetch = async (url, options) => {
+      requests.push({ url: String(url), ...options });
+      let data = {};
+      if (String(url).includes("?fields=sheets.properties")) {
+        data = { sheets: [{ properties: { sheetId: 21, title: "Tasks O'Brien" } }] };
+      } else if (String(url).endsWith(":batchUpdate")) {
+        if (requests.filter((request) => request.url.endsWith(":batchUpdate")).length === 1) {
+          formatStarted();
+          await gate;
+        }
+      } else if (String(url).includes(":append?")) {
+        data = { updates: { updatedRange: "'Tasks O''Brien'!A9:I9" } };
+      } else if (options.method === "PUT") {
+        data = { updatedRange: "'Tasks O''Brien'!A4:I4" };
+      } else {
+        data = { values: [[3]] };
+      }
+      return { ok: true, json: async () => data };
+    };
+    const client = clientWithResponse(200, { fetchImpl: (...args) => fetch(...args) });
+    client.range = "'Tasks O''Brien'!A:I";
+    const append = client.appendTask({ deadline: "11/20/2026" });
+    const update = client.updateTask(4, { id: 3, creator: "owner@example.com", deadline: "46346" });
+    await started;
+    assert.equal(requests.some((request) => request.method === "PUT"), false);
+    releaseFormat();
+    await Promise.all([append, update]);
+    const formats = requests.filter((request) => request.url.endsWith(":batchUpdate"));
+    assert.deepEqual(formats.map((request) => JSON.parse(request.body).requests[0].repeatCell.range), [
+      { sheetId: 21, startRowIndex: 8, endRowIndex: 9, startColumnIndex: 3, endColumnIndex: 4 },
+      { sheetId: 21, startRowIndex: 3, endRowIndex: 4, startColumnIndex: 3, endColumnIndex: 4 },
+    ]);
+    assert.equal(requests.filter((request) => request.url.includes("?fields=sheets.properties")).length, 1);
+    assert.equal(JSON.parse(requests.find((request) => request.method === "PUT").body).values[0][3], 46346);
+  } finally {
+    releaseFormat?.();
+    globalThis.fetch = originalFetch;
   }
 });

@@ -1,3 +1,5 @@
+import { normalizeSheetDeadline } from "./sheet-date.js";
+
 function normalizeSearchText(value) {
   return String(value || "")
     .normalize("NFD")
@@ -90,7 +92,7 @@ function sheetRowToTask(row, rowNumber) {
     rowNumber,
     task: String(row[1] ?? "").trim(),
     pic: String(row[2] ?? "").trim(),
-    deadline: String(row[3] ?? "").trim(),
+    deadline: normalizeSheetDeadline(row[3]),
     priority: String(row[4] ?? "").trim(),
     status: String(row[5] ?? "").trim() || "TODO",
     createdAt: String(row[6] ?? "").trim(),

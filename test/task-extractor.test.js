@@ -555,7 +555,7 @@ test("task row follows the Google Sheet A-I contract", () => {
     7,
     "Cập nhật dashboard",
     "an@example.com",
-    "09/30/2026",
+    46295,
     "P1",
     "IN PROGRESS",
     "2026-09-19T08:00:00.000Z",
