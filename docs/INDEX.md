@@ -63,7 +63,7 @@
 | [../test/task-extractor.test.js](../test/task-extractor.test.js) | Extraction, date, prompt, card, auth, and client tests | node:test cases | Changing extractor or card behavior |
 | [../test/sheet-task-updates.test.js](../test/sheet-task-updates.test.js) | Update intent, row matching, and PIC update authorization | node:test cases | Changing Sheet updates |
 | [../test/thread-sessions.test.js](../test/thread-sessions.test.js) | Thread routing, clarification, and card limits | node:test cases | Changing sessions or clarification |
-| [../test/fixtures/extraction-cases.json](../test/fixtures/extraction-cases.json) | Rule-evaluator expectations (46 cases currently) | message, deadline, priority, task | Changing extraction behavior |
+| [../test/fixtures/extraction-cases.json](../test/fixtures/extraction-cases.json) | Rule-evaluator expectations (75 cases currently) | message, deadline, priority, task | Changing extraction behavior |
 | [../test/eval-extract](../test/eval-extract) | Fixture evaluator CLI | --provider, --reference-date, --details | Measuring extraction changes |
 | [../public/app.js](../public/app.js) | Dashboard rendering and SSE handling | EventSource /api/stream | Changing dashboard behavior |
 | [../public/login.html](../public/login.html) | Self-contained public Google sign-in page | — | Changing login UI |

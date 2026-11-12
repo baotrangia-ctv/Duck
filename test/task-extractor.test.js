@@ -975,3 +975,33 @@ test("mock provider resolves calendar expressions and includes calendar anchors"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("rules extractor cleans first-person work and Trong hôm nay with sender PIC", async () => {
+  const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
+  for (const text of ["Trong hôm nay tôi cần polish xong bot assign task", "trong hom nay toi can polish xong bot assign task"]) {
+    const fields = await extractor.extract(text, { event: { message: { sender: { email: "sender@example.com", employee_code: "sender" } } } });
+    assert.equal(fields.pic, "sender@example.com");
+    assert.equal(fields.deadline, "10/22/2026");
+    assert.equal(fields.taskContent, "Polish xong bot assign task");
+    assert.equal(fields.priority, "P0");
+  }
+});
+
+
+test("first-person ownership never overrides explicit email or labeled PIC", async () => {
+  const extractor = createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" });
+  for (const text of ["PIC: other@example.com; tôi cần sửa bot hôm nay", "other@example.com tôi cần bạn sửa bot hôm nay"]) {
+    const fields = await extractor.extract(text, { event: { message: { sender: { email: "sender@example.com" } } } });
+    assert.equal(fields.pic, "other@example.com", text);
+  }
+});
+
+
+test("an explicit person mention at offset zero wins over first-person ownership", async () => {
+  const text = "@An tôi cần bạn làm báo cáo hôm nay";
+  const fields = await createTaskExtractor({ provider: "rules", referenceDate: "2026-10-22" }).extract(text, {
+    event: { message: { sender: { email: "sender@example.com" }, text: { content: text, mentioned_list: [{ username: "An", location: 0, length: 3, email: "an@example.com", employee_code: "AN" }] } } },
+  });
+  assert.equal(fields.pic, "an@example.com");
+});

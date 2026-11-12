@@ -39,6 +39,7 @@ Ví dụ few-shot dưới đây đều dùng reference date 2026-10-22 (Thứ N�
 | Message | deadline_expression | deadline | priority | priority_reason | task | status |
 |---|---|---|---|---|---|---|
 | @bot @userA 6h chiều nay document cho anh hướng dẫn deploy web nhé | 6h chiều nay | 10/22/2026 | P0 | from_deadline | Document hướng dẫn deploy web | TODO |
+| Trong hôm nay tôi cần polish xong bot assign task | Trong hôm nay | 10/22/2026 | P0 | from_deadline | Polish xong bot assign task | TODO |
 | @userA fix bug login trước 9h sáng mai | trước 9h sáng mai | 10/23/2026 | P0 | from_deadline | Fix bug login | TODO |
 | @userA làm report doanh thu thứ 6 này | thứ 6 này | 10/23/2026 | P0 | from_deadline | Làm report doanh thu | TODO |
 | @userA review PR thứ 2 tuần sau | thứ 2 tuần sau | 10/26/2026 | P2 | from_deadline | Review PR | TODO |
@@ -495,7 +496,7 @@ function extractDeadlineText(value, referenceDate = getReferenceDate(), holidayD
   const source = String(value || "").normalize("NFC")
     .replace(/\b(?:task|công việc|cong viec)\s*(?:#\s*\d+|(?:id|mã|ma)\s*#?\s*\d+|\d+)\b/gi, " ")
     .replace(/#\s*\d+\b/g, " ");
-  const relative = "(?:hôm\\s+(?:nay|mai|kia|qua)|hom\\s+(?:nay|mai|kia|qua)|ngày\\s+(?:mai|kia)|ngay\\s+(?:mai|kia)|today|tomorrow|yesterday|day\\s+after\\s+tomorrow|day\\s+before\\s+yesterday|nay|mai|kia|qua)";
+  const relative = "(?:(?:trong\\s+)?(?:hôm\\s+(?:nay|mai|kia|qua)|hom\\s+(?:nay|mai|kia|qua)|ngày\\s+(?:mai|kia)|ngay\\s+(?:mai|kia)|today|tomorrow|yesterday|day\\s+after\\s+tomorrow|day\\s+before\\s+yesterday|nay|mai|kia|qua))";
   const daypartNames = "sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem";
   const time = `(?:lúc\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:giờ|gio|h)\\s*(?:${daypartNames})?\\s*${relative}`;
   const daypart = `(?:${daypartNames})\\s+${relative}`;
@@ -560,8 +561,8 @@ function cleanTaskContent(value, { matchedDeadlineText = null, mentions = [], so
     .replace(/(?<![\p{L}\p{N}])(?:priority|mức\s+độ\s+ưu\s+tiên|độ\s+ưu\s+tiên|ưu\s+tiên)\s*[:=-]?\s*p[012](?![\p{L}\p{N}])/giu, " ")
     .replace(/(?<![\p{L}\p{N}])(?:không\s+gấp|bình\s+thường|normal|urgent|asap|khẩn\s+cấp|rất\s+gấp|làm\s+gấp|gấp)(?![\p{L}\p{N}])/giu, " ")
     .replace(/^\s*(?:hãy|hay|please|làm\s+ơn|cần|phải|sẽ|nhờ|giúp)\s+/iu, "")
-    .replace(/^\s*(?:tôi|mình|em|tớ|tui|me|myself)\s+/iu, "")
-    .replace(/^\s*(?:cần|phải|sẽ)\s+/iu, "")
+    .replace(/^\s*(?:(?:để|de)\s+)?(?:tôi|toi|mình|minh|em|tớ|tui|me|myself)\s+/iu, "")
+    .replace(/^\s*(?:cần|can|phải|phai|sẽ|se|muốn|muon|đang|dang|dự\s+định|du\s+dinh|định|dinh|tự|tu)\s+/iu, "")
     .replace(/(?<![\p{L}\p{N}])(?:cho\s+(?:anh|chị|chi|em|mình|minh)|giúp\s+(?:anh|chị|chi|em|mình|minh)|nhờ\s+(?:anh|chị|chi|em|mình|minh|bạn|ban))(?![\p{L}\p{N}])/giu, " ")
     .replace(/(?:^|\s+)(?:nhé|nha|nhá|ạ|với|nhờ|giúp|làm\s+ơn|please|thanks)[.!?,;]*\s*$/iu, " ")
     .replace(/\s{2,}/g, " ");
@@ -576,7 +577,8 @@ function extractPayloadHints(text, payload, referenceDate = getReferenceDate(), 
   const mentions = getPayloadMentions(payload);
   const assignmentMatch = value.match(/(?:giao cho|phụ trách|log\s+task\s+cho|(?:tạo|tao|ghi)\s+(?:task|công việc)\s+cho|assigned to|assign to)\b/i);
   const assignmentPosition = assignmentMatch?.index ?? -1;
-  const nonRoutingMentions = mentions.filter((mention) => Number.isInteger(mention.location) && mention.location > 0);
+  const nonRoutingMentions = mentions.filter((mention) => Number.isInteger(mention.location)
+    && (mention.location > 0 || mention.email || mention.user_email || mention.email_address || mention.employee_code));
   const targetMention = assignmentPosition >= 0
     ? mentions
       .filter((mention) => Number.isInteger(mention.location) && mention.location >= assignmentPosition)
@@ -585,8 +587,10 @@ function extractPayloadHints(text, payload, referenceDate = getReferenceDate(), 
       ? nonRoutingMentions[0]
       : null;
   const hasNonRoutingMention = nonRoutingMentions.length > 0;
-  const selfReference = /\b(tôi|mình|em|tớ|tui|me|myself)\b/i.test(value);
+  const selfReference = /(?<![\p{L}\p{N}])(?:tôi|toi|mình|minh|em|tớ|tui|me|myself)(?![\p{L}\p{N}])/iu.test(value);
 
+  const explicitPic = extractLabeledFields(value, referenceDate, holidayDates).pic
+    || normalizePic(value.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/iu)?.[0]);
   const deadlineDetails = extractDeadlineText(value, referenceDate, holidayDates);
   const deadline = deadlineDetails?.date || null;
 
@@ -599,13 +603,13 @@ function extractPayloadHints(text, payload, referenceDate = getReferenceDate(), 
   return {
     pic: targetMention
       ? normalizePic(targetMention?.email || targetMention?.user_email || targetMention?.email_address || (/@/.test(targetMention?.username || "") ? targetMention.username : null))
-      : assignmentPosition >= 0
+      : explicitPic || (assignmentPosition >= 0
         ? selfReference
           ? getPayloadSenderEmail(payload)
           : null
         : hasNonRoutingMention
           ? null
-          : getPayloadSenderEmail(payload),
+          : getPayloadSenderEmail(payload)),
     deadline,
     taskContent: mentions.length || assignmentPosition >= 0 || selfReference || deadline
       ? cleanedTaskContent

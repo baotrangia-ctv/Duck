@@ -330,3 +330,20 @@ Verified giving mentions filter Creator; bare third-person giving names keep pri
 Filters combine with status, priority and deadline. Missing sender identity replies in Vietnamese
 before any Sheet read; it never becomes an unrestricted list. Creator matches exact email
 case-insensitively, or an exact local part for a bare-name filter.
+
+Concrete first-person work now bypasses the no-PIC menu. `isSelfReference` in
+`src/message-intent.js` recognizes tôi/mình/em plus cần, phải, sẽ, muốn, đang,
+dự định, định or tự and a work word; it also recognizes direct làm/lo/nhận and
+`để tôi/mình/em <verb>`. Accent folding supports common unaccented/NFD input,
+with Unicode word boundaries. Viewing/filter/link/help requests and bare modals
+are excluded. Query-first task phrases keep list routing; explicit PICs take precedence.
+Reminders, quoted revisions and Task ID updates still use the earlier server routes.
+Leading assignment imperatives retain unknown/help routing; task-content words
+`assign task`, `giao task` and `log task` no longer suppress self-assignment.
+
+The rules extractor removes whole `Trong hôm nay` / `trong hom nay` phrases and
+first-person/modal wrappers, leaving the work description. Sender fallback supplies
+PIC email; the existing server resolver uses the sender employee code for the card flow.
+Explicit labels, email assignees and person mentions (including offset zero) win over fallback.
+Vague `tôi cần giúp đỡ` still shows the three-option menu. These are deterministic
+language heuristics, not general grammatical analysis; new phrasings need regression coverage.

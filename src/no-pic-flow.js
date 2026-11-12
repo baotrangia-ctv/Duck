@@ -72,7 +72,7 @@ function createNoPicFlow({ seatalk, googleSheets, updateProcessing, now = Date.n
       const candidate = classifyNoPicIntent(`${record.parsed.text} list task`, options);
       if (candidate.intent === "list_tasks" && Object.keys(candidate.filters).length) classification = candidate;
     }
-    if (classification.intent !== "list_tasks" && hasAssignmentPic(record.parsed.text, record.payload)) return false;
+    if (classification.intent === "unknown" && hasAssignmentPic(record.parsed.text, record.payload)) return false;
     if (pending && classification.intent === "list_tasks" && !skipSheet) pending.awaitingFilters = false;
     updateProcessing(record, {
       extraction: { status: "intent", intent: classification.intent },

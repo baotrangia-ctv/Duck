@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyNoPicIntent, selectTasks, formatTaskList, hasAssignmentPic, TASK_LIST_LIMIT } from "../src/message-intent.js";
+import { classifyNoPicIntent, selectTasks, formatTaskList, hasAssignmentPic, isSelfReference, TASK_LIST_LIMIT } from "../src/message-intent.js";
 
 test("no-PIC classifier recognizes links, lists and unknown chat", () => {
   const examples = {
@@ -106,4 +106,28 @@ test("verified giving mentions filter Creator without interpreting bare third-pe
     assert.equal(result.filters.pic, undefined);
   }
   assert.equal(classifyNoPicIntent("task An giao").intent, "unknown");
+});
+
+
+test("self-reference requires a doer phrase with concrete work, using Unicode boundaries", () => {
+  for (const text of ["tôi cần polish bot", "tôi phải làm báo cáo", "tôi sẽ review PR", "tôi muốn sửa bug", "tôi đang deploy bot", "tôi dự định viết docs", "tôi định test build", "mình cần sửa lỗi", "mình sẽ test", "mình phải deploy", "em sẽ làm báo cáo", "em cần fix bug", "em phải review", "tôi làm báo cáo", "tôi lo backend", "tôi nhận sửa bot", "để tôi viết docs", "để mình deploy", "để em test", "tôi tự fix bug", "toi can polish bot", "minh se deploy", "Trong hôm nay tôi cần polish xong bot assign task", "tôi cần review PR"]) {
+    assert.equal(isSelfReference(text), true, text);
+    assert.equal(hasAssignmentPic(text), true, text);
+  }
+  for (const text of ["Bot làm được gì?", "chào bot", "tôi cần giúp đỡ", "tôi muốn xem task chưa xong", "cho tôi link task", "Các task tôi giao", "task của tôi", "task được giao cho tôi", "giao task", "tôi cần", "tôi sẽ", "tôi là ai", "antoican deploy", "để tôi", "tôi muốn hỗ trợ", "tôi đang ở đâu"]) {
+    assert.equal(isSelfReference(text), false, text);
+    assert.equal(hasAssignmentPic(text), false, text);
+  }
+});
+
+test("self-reference routing preserves list/link precedence and explicit PIC", () => {
+  for (const text of ["Các task tôi giao", "task của tôi", "tôi muốn xem task chưa xong", "liệt kê task tôi đang làm", "các task tôi phải làm"]) assert.equal(classifyNoPicIntent(text).intent, "list_tasks", text);
+  assert.equal(classifyNoPicIntent("cho tôi link task").intent, "get_sheet_link");
+  for (const text of ["tôi cần polish xong bot assign task", "mình sẽ sửa bot giao task", "em phải sửa log task", "tôi đang làm task báo cáo"]) assert.equal(classifyNoPicIntent(text).intent, "unknown", text);
+  assert.equal(classifyNoPicIntent("giao task").intent, "unknown");
+});
+
+
+test("self-reference does not intercept existing update and reminder intents", () => {
+  for (const text of ["tôi cần đổi deadline Task ID 5 sang ngày mai", "tôi sẽ cập nhật status Task ID 5 sang DONE", "Các task sau cần remind: 5"]) assert.equal(hasAssignmentPic(text), false, text);
 });

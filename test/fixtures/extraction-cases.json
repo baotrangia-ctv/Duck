@@ -71,5 +71,7 @@
   { "message": "cuối năm trước viết báo cáo", "deadline": "12/31/2025", "priority": "P0", "task": "Viết báo cáo" },
   { "message": "cuối tháng 2 năm 2028 viết báo cáo", "deadline": "02/29/2028", "priority": "P2", "task": "Viết báo cáo" },
   { "message": "giữa quý này viết báo cáo", "deadline": "11/15/2026", "priority": "P2", "task": "Viết báo cáo" },
-  { "message": "@userA báo cáo cuối năm, priority P1", "deadline": "12/31/2026", "priority": "P1", "task": "Báo cáo" }
+  { "message": "@userA báo cáo cuối năm, priority P1", "deadline": "12/31/2026", "priority": "P1", "task": "Báo cáo" },
+  { "message": "Trong hôm nay tôi cần polish xong bot assign task", "deadline": "10/22/2026", "priority": "P0", "task": "Polish xong bot assign task" },
+  { "message": "trong hom nay toi can polish xong bot assign task", "deadline": "10/22/2026", "priority": "P0", "task": "Polish xong bot assign task" }
 ]

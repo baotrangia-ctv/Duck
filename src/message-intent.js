@@ -1,16 +1,27 @@
 import { extractLabeledFields, extractPayloadHints, getReferenceDate, normalizeDeadline, normalizeStatus } from "./task-extractor.js";
-import { verifiedMentions } from "./message-mentions.js";
-import { extractRequestedStatus } from "./sheet-task-updates.js";
+import { stripLeadingMentions, verifiedMentions } from "./message-mentions.js";
+import { detectTaskIntent, extractRequestedStatus } from "./sheet-task-updates.js";
 
 const TASK_LIST_LIMIT = 15;
 const boundary = (pattern) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "iu");
 const has = (text, pattern) => boundary(pattern).test(text);
 
+function isSelfReference(text) {
+  const value = String(text || "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d");
+  // Query nouns and requests for help/viewing are not promises to do work.
+  if (/^\s*(?:(?:cac|nhung|list|liet ke|danh sach|loc|xem)\s+)?(?:tasks?|cong viec)(?![\p{L}\p{N}])/iu.test(value)) return false;
+  const match = value.match(boundary("(?:(?:toi|minh|em)\\s+(?:can|phai|se|muon|dang|du dinh|dinh|tu)|de\\s+(?:toi|minh|em))\\s+(\\p{L}+)"));
+  if (match) return !has(match[1], "^(?:giup|ho|tro|xem|loc|liet|link|sheet|ban|anh|chi|ai|o|la|co|duoc|mot|cai|gi)$");
+  return has(value, "(?:toi|minh|em)\\s+(?:lam|lo|nhan)\\s+\\p{L}+");
+}
+
 function classifyNoPicIntent(text, { payload, senderEmail, referenceDate = getReferenceDate() } = {}) {
   const value = String(text || "").normalize("NFC");
-  if (has(value, "(?:assign|giao|tạo|tao|log|ghi)\\s+(?:task|việc|viec)")) return { intent: "unknown" };
+  const body = stripLeadingMentions(value, payload);
+  if (/^(?:assign|giao|tạo|tao|log|ghi)\s+(?:task|việc|viec)(?![\p{L}\p{N}])/iu.test(body)) return { intent: "unknown" };
   if (has(value, "link|đường dẫn|duong dan") && has(value, "tasks?|sheet")) return { intent: "get_sheet_link" };
   if (has(value, "task\\s+sheet") && has(value, "ở đâu|o dau")) return { intent: "get_sheet_link" };
+  if (isSelfReference(body)) return { intent: "unknown" };
   const mentions = verifiedMentions(payload?.event?.message?.text?.content ?? payload?.event?.message?.text?.plain_text ?? text, payload);
   const selfCreator = has(value, "(?:tôi|toi|mình|minh)\\s+(?:(?:đã|da)\\s+)?(?:giao|tạo|tao|assign)");
   const selfPic = has(value, "(?:giao\\s+cho\\s+(?:tôi|toi|mình|minh)|(?:tôi|toi|mình|minh)\\s+(?:đang làm|dang lam|phải làm|phai lam))");
@@ -76,8 +87,10 @@ function hasAssignmentPic(text, payload) {
   const hints = extractPayloadHints(text, { event: { message: { ...message, sender: {} } } });
   const people = verifiedMentions(message.text?.content ?? message.text?.plain_text ?? text, payload)
     .filter((mention) => mention.email || mention.user_email || mention.email_address || mention.employee_code);
-  return Boolean(hints.pic || people.length || extractLabeledFields(text).pic
-    || has(text, "(?:giao cho|assign to|phụ trách|phu trach|log task cho)\\s+(?:tôi|toi|mình|minh|em)"));
+  if (hints.pic || people.length || extractLabeledFields(text).pic) return true;
+  if (classifyNoPicIntent(text, { payload }).intent !== "unknown" || detectTaskIntent(text)) return false;
+  return isSelfReference(text)
+    || has(text, "(?:giao cho|assign to|phụ trách|phu trach|log task cho)\\s+(?:tôi|toi|mình|minh|em)");
 }
 
 function sheetDateToIso(value) {
@@ -127,4 +140,4 @@ function formatTaskList(tasks, filters, spreadsheetId) {
   return [header, ...lines].filter(Boolean).join("\n");
 }
 
-export { classifyNoPicIntent, hasAssignmentPic, selectTasks, formatTaskList, taskSheetLink, TASK_LIST_LIMIT };
+export { classifyNoPicIntent, hasAssignmentPic, isSelfReference, selectTasks, formatTaskList, taskSheetLink, TASK_LIST_LIMIT };

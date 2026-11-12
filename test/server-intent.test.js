@@ -9,6 +9,11 @@ import { detectTaskIntent } from "../src/sheet-task-updates.js";
 import { parseConfirmationButtonValue } from "../src/confirmation-routing.js";
 import { GoogleSheetsClient } from "../src/google-sheets.js";
 
+import { createTaskExtractor, getReferenceDate } from "../src/task-extractor.js";
+import { createThreadSession, createTask, resolveTaskRoute } from "../src/thread-sessions.js";
+import { buildConfirmationMessage } from "../src/seatalk.js";
+import { randomBytes } from "node:crypto";
+
 const source = readFileSync(new URL("../server.js", import.meta.url), "utf8");
 function declaration(name) {
   const start = source.search(new RegExp(`(?:async )?function ${name}\\(`));
@@ -26,7 +31,7 @@ function record(text = "@bot Bot làm được gì?", people = false) {
   };
 }
 
-function setup() {
+function setup({ realDrafts = false } = {}) {
   const sent = [], patches = [], drafts = [];
   let clock = 0, reads = 0;
   const tasks = Array.from({ length: 17 }, (_, index) => ({ id: index + 1, task: "Báo cáo", pic: "an@example.com", creator: "sender@example.com", status: "IN PROGRESS", priority: "P0", deadline: "11/20/2026" }));
@@ -41,13 +46,24 @@ function setup() {
     processTaskForTask: async () => drafts.push("draft"), findSessionTaskByMessageId: () => null,
     processSheetTaskUpdate: async () => drafts.push("update"), sheetMessageReferences: new Map(),
   };
-  const api = runInNewContext(["processTask", "handleWebhook"].map(declaration).join("\n") + "\n({processTask, handleWebhook})", globals);
+  const functions = ["processTask", "handleWebhook"];
+  if (realDrafts) {
+    Object.assign(globals, {
+      taskExtractor: createTaskExtractor({ provider: "rules" }),
+      threadSessions: new Map(), confirmationDrafts: new Map(), createThreadSession,
+      createTask, resolveTaskRoute, buildConfirmationMessage, randomBytes,
+    });
+    functions.push("conversationKey", "threadTarget", "normalizeEmail", "resolvePicEmployeeCode",
+      "getThreadSession", "createNewTask", "draftFromFields", "updateTaskFromDraft",
+      "processTaskForTask", "sendConfirmationCard");
+  }
+  const api = runInNewContext(functions.map(declaration).join("\n") + "\n({processTask, handleWebhook})", globals);
   async function webhook(item, duplicate = false) {
     globals.addMessage = () => ({ record: item, duplicate });
     await api.handleWebhook({}, {});
     await new Promise((resolve) => setImmediate(resolve));
   }
-  return { sent, patches, drafts, tasks, googleSheets, seatalk, noPicFlow, api, webhook, reads: () => reads, advance: () => { clock += MENU_TTL_MS; } };
+  return { sent, patches, drafts, tasks, googleSheets, seatalk, noPicFlow, api, webhook, threadSessions: globals.threadSessions, reads: () => reads, advance: () => { clock += MENU_TTL_MS; } };
 }
 
 const textOf = (context) => context.sent.at(-1).message.text.content;
@@ -257,4 +273,44 @@ test("Creator list uses sender email and missing identity fails before reading S
   await context.webhook(picMissing);
   assert.match(textOf(context), /Không xác định được email/);
   assert.equal(context.reads(), 1);
+});
+
+
+test("reported first-person sentence creates a real self-assigned confirmation draft today", async () => {
+  const context = setup({ realDrafts: true });
+  const item = record("@bot Trong hôm nay tôi cần polish xong bot assign task");
+  item.payload.event.message.sender = { email: "sender@example.com", employee_code: "sender" };
+  await context.webhook(item);
+  const task = [...context.threadSessions.values()][0]?.tasks.get("1");
+  assert.ok(task, "must create a task instead of an intent menu");
+  assert.equal(task.fields.pic, "sender@example.com");
+  assert.equal(task.picEmployeeCode, "sender");
+  assert.equal(task.fields.taskContent, "Polish xong bot assign task");
+  const [year, month, day] = getReferenceDate().split("-");
+  assert.equal(task.fields.deadline, `${month}/${day}/${year}`);
+  const card = JSON.stringify(context.sent.at(-1).message);
+  assert.match(card, /task:confirm:|Confirm/);
+  assert.match(card, /sender@example.com/);
+  assert.doesNotMatch(card, /task-intent:/);
+  assert.equal(context.reads(), 0);
+});
+
+test("unclear self requests still show menus and explicit other PIC wins", async () => {
+  for (const text of ["@bot Bot làm được gì?", "@bot chào bot", "@bot tôi cần giúp đỡ"]) {
+    const context = setup({ realDrafts: true });
+    await context.webhook(record(text));
+    assert.equal(buttonsOf(context).length, 3);
+    assert.equal(context.threadSessions.size, 0);
+  }
+  for (const text of ["@bot @An tôi cần bạn làm báo cáo", "@bot tôi giao @An làm báo cáo"]) {
+    const context = setup({ realDrafts: true });
+    const item = record(text, true);
+    item.payload.event.message.sender = { email: "sender@example.com", employee_code: "sender" };
+    item.payload.event.message.text.mentioned_list[1].employee_code = "AN";
+    await context.webhook(item);
+    const task = [...context.threadSessions.values()][0]?.tasks.get("1");
+    assert.equal(task.fields.pic, "an@example.com", text);
+    assert.equal(task.creatorEmail, "sender@example.com");
+    assert.equal(task.picEmployeeCode, "AN");
+  }
 });

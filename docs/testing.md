@@ -40,7 +40,7 @@ compares fixture expectations for deadline, priority, and task.
 | test/prepare-device.test.js | Fresh-device setup, consolidated missing inputs, explicit key import, generated session secret and non-overwrite/idempotence of restored configuration |
 | test/sheet-task-updates.test.js | Update-intent/status parsing, A:I row conversion and Creator preservation, Sheet client lookup, update cards, PIC/Creator authorization and PIC notification routing |
 | test/thread-sessions.test.js | Session/task routing, quoted messages, clarification choices, five-task limit, short IDs, reopening |
-| test/fixtures/extraction-cases.json | 73 input messages with deadline, priority, and task expectations |
+| test/fixtures/extraction-cases.json | 75 input messages with deadline, priority, and task expectations |
 | test/eval-extract | CLI evaluator for fixture exact-match rates |
 
 There is no direct test import of server.js: importing it loads local configuration and starts
@@ -108,7 +108,7 @@ SeaTalk/Sheets fakes, menu identity/expiry/cap, list read path, mention gate and
 Deadline regressions include 26 period expressions across normalizeDeadline, provider raw-value
 fallback and rules extraction, plus explicit-label precedence, leap years, calendar rollovers,
 a Vietnam midnight transition in a long-lived extractor, and fake-provider prompt anchors.
-The rules evaluator includes 73 fixtures; no live LLM or external service was called.
+The rules evaluator includes 75 fixtures; no live LLM or external service was called.
 
 DONE regression tests cover one-time Creator delivery, self email/code, empty/unresolved Creator,
 DM failure isolation, authorization, write failure, missing row, paused writes and CAS misses.
@@ -116,3 +116,11 @@ DM failure isolation, authorization, write failure, missing row, paused writes a
 Intent tests include giving/receiving direction tables, verified giving mentions, combined filters
 and case-insensitive exact Creator matching. Server intent tests verify sender-only Creator rows
 and the missing-sender guard for both Creator and PIC without additional Sheet reads.
+
+Self-reference regressions include 24 positive and 16 negative phrases, helper/PIC and
+list/link/update precedence, explicit mention/email/label precedence, and two new rules
+fixtures for the reported sentence and its unaccented form. `server-intent.test.js` also
+runs the actual draft extraction, PIC-code resolution and confirmation-card functions
+with rules-only extraction and fake delivery, verifying today's Vietnam deadline and
+sender PIC while unclear/help messages still produce menus. No TCP listener or live
+SeaTalk/Google/provider service is used.
