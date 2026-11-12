@@ -11,12 +11,12 @@ function classifyNoPicIntent(text, { payload, senderEmail, referenceDate = getRe
   if (has(value, "(?:assign|giao|tạo|tao|log|ghi)\\s+(?:task|việc|viec)")) return { intent: "unknown" };
   if (has(value, "link|đường dẫn|duong dan") && has(value, "tasks?|sheet")) return { intent: "get_sheet_link" };
   if (has(value, "task\\s+sheet") && has(value, "ở đâu|o dau")) return { intent: "get_sheet_link" };
-  const list = has(value, "list|liệt kê|liet ke|danh sách|danh sach|xem|những|nhung")
-    || has(value, "tasks?\\s+(?:của|cua|do|đang|dang|quá hạn|qua han|p[012]|todo|done|not do|in progress)");
+  const list = has(value, "list|liệt kê|liet ke|danh sách|danh sach|lọc|loc|xem|các|cac|những|nhung")
+    || has(value, "tasks?\\s+(?:(?:nào|nao)\\s+)?(?:của|cua|do|đang|dang|chưa|chua|đã|da|quá hạn|qua han|p[012]|todo|done|not do|in progress)");
   if (!list || !has(value, "tasks?|công việc|cong viec")) return { intent: "unknown" };
 
   const filters = {};
-  if (has(value, "chưa xong|chua xong|chưa hoàn thành|chua hoan thanh")) filters.open = true;
+  if (has(value, "chưa\\s+(?:xong|hoàn thành|hoàn tất|done)|chua\\s+(?:xong|hoan thanh|hoan tat|done)")) filters.open = true;
   else {
     const status = value.match(boundary("not do|không làm|khong lam|in progress|đang làm|dang lam|đang thực hiện|dang thuc hien|todo|to do|done|hoàn thành|hoan thanh|đã xong|da xong"))?.[0];
     if (status) filters.status = normalizeStatus(status) || normalizeStatus(extractRequestedStatus(status));

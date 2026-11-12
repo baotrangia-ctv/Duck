@@ -51,8 +51,31 @@ function setup() {
 }
 
 const textOf = (context) => context.sent.at(-1).message.text.content;
-const buttonsOf = (context) => context.sent.at(-1).message.interactive_message.elements[1].button_group;
+const buttonsOf = (context) => context.sent.at(-1).message.interactive_message.elements.filter((element) => element.element_type === "button").map((element) => element.button);
 const click = (value, email = "sender@example.com") => ({ id: "click", parsed: { kind: "interaction", buttonValue: value, email } });
+
+test("intent menu uses three vertical buttons with the requested labels", async () => {
+  const context = setup();
+  await context.webhook(record());
+  const elements = context.sent[0].message.interactive_message.elements;
+  assert.deepEqual(elements.slice(1).map((element) => element.element_type), ["button", "button", "button"]);
+  assert.deepEqual(elements.slice(1).map((element) => element.button.text), ["Danh sách tasks hiện tại", "Lọc tasks theo yêu cầu", "Giao task mới"]);
+  assert.deepEqual(elements.slice(1).map((element) => element.button.value.split(":").at(-1)), ["link", "list", "assign"]);
+});
+
+test("unfinished-task questions read and filter Sheets without first choosing a menu", async () => {
+  for (const text of ["@bot các task chưa xong", "@bot các task chưa xong", "@bot task chưa hoàn thành"]) {
+    const context = setup();
+    context.tasks[0].status = "TODO";
+    context.tasks.push({ ...context.tasks[0], id: 18, status: "DONE" }, { ...context.tasks[0], id: 19, status: "NOT DO" });
+    await context.webhook(record(text));
+    assert.equal(context.reads(), 1, text);
+    assert.equal(context.drafts.length, 0);
+    assert.match(textOf(context), /chưa xong/);
+    assert.match(textOf(context), /17 task/);
+    assert.doesNotMatch(textOf(context), /#18|#19/);
+  }
+});
 
 test("real SeaTalk bot mentions with seatalk_id reach the no-PIC menu", async () => {
   const parse = runInNewContext(`${declaration("parseSeaTalkEvent")}; parseSeaTalkEvent`);

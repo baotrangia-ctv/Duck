@@ -327,3 +327,11 @@ strict MM/DD/YYYY precedence remain unchanged. The default Vietnam reference dat
 per extraction, so long-lived processes cross midnight correctly; explicitly pinned evaluation
 dates stay fixed. Provider prompts include current month/quarter/year ends. No reminder or
 Sheet date contract changes are needed. Restart after editing policy files loaded at import.
+
+The Tasks intent menu uses three standalone button elements, one per row, in this order:
+“Danh sách tasks hiện tại” (existing Sheet-link action), “Lọc tasks theo yêu cầu” (ask for
+filters), and “Giao task mới” (assignment help). Existing callback values and sender checks
+are preserved, so previously sent menus still work. No extra button_group is added.
+Natural list requests such as “các task chưa xong”, “task chưa hoàn thành”, “lọc tasks chưa
+done” and unaccented/NFD equivalents go directly to read-only listing without a menu click.
+Unfinished means all statuses except DONE and NOT DO; greeting/help requests still show the menu.

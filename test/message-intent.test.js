@@ -61,3 +61,15 @@ test("overdue formatting and combined PIC/creator filters remain independent", (
   assert.equal(filters.creator, "bao@example.com");
   assert.match(formatTaskList([], filters, "test"), /quá hạn/);
 });
+
+test("natural Vietnamese unfinished-task requests directly produce open filters", () => {
+  for (const text of ["@bot các task chưa xong", "@bot các task chưa xong", "cac task chua xong", "task chưa xong", "cho mình các task chưa hoàn thành", "lọc tasks chưa done", "loc task chua hoan thanh", "những công việc chưa xong"]) {
+    const result = classifyNoPicIntent(text);
+    assert.equal(result.intent, "list_tasks", text);
+    assert.equal(result.filters.open, true, text);
+    assert.equal(result.filters.status, undefined, text);
+  }
+  assert.equal(classifyNoPicIntent("task nào quá hạn").filters.deadline.scope, "overdue");
+  assert.equal(classifyNoPicIntent("các task đã xong").filters.status, "DONE");
+  assert.equal(classifyNoPicIntent("giao task mới cho @An chưa xong").intent, "unknown");
+});

@@ -7,11 +7,11 @@ function buildTaskIntentMenu(menuId) {
     tag: "interactive_message",
     interactive_message: { elements: [
       { element_type: "title", title: { text: "Bạn muốn bot hỗ trợ gì?" } },
-      { element_type: "button_group", button_group: [
-        ["link", "Bạn muốn cung cấp link task hiện tại?"],
-        ["list", "Bạn muốn cung cấp danh sách tasks theo yêu cầu?"],
-        ["assign", "Bạn muốn assign task?"],
-      ].map(([choice, text]) => ({ button_type: "callback", text, value: `task-intent:${menuId}:${choice}` })) },
+      ...[
+        ["link", "Danh sách tasks hiện tại"],
+        ["list", "Lọc tasks theo yêu cầu"],
+        ["assign", "Giao task mới"],
+      ].map(([choice, text]) => ({ element_type: "button", button: { button_type: "callback", text, value: `task-intent:${menuId}:${choice}` } })),
     ] },
   };
 }
