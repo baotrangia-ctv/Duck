@@ -322,3 +322,11 @@ Creator DONE notifications use the shared `src/creator-notification.js` resolver
 by acknowledgement. Only a successful status write sends the Vietnamese completion DM;
 already-DONE, blocked, unauthorized, missing-row, failed-write and CAS-miss paths never send it.
 Self/unresolved recipients are skipped; DM failures are recorded without preventing card refresh.
+
+First-person giving queries (`task tôi/mình giao`, `tôi đã giao`, `tôi tạo/assign`,
+`do tôi tạo`, bare `toi giao` / `tôi giao cho ai`) filter Creator by sender email.
+Receiving queries (`của tôi`, `giao cho tôi`, `tôi đang/phải làm`) filter PIC.
+Verified giving mentions filter Creator; bare third-person giving names keep prior behavior.
+Filters combine with status, priority and deadline. Missing sender identity replies in Vietnamese
+before any Sheet read; it never becomes an unrestricted list. Creator matches exact email
+case-insensitively, or an exact local part for a bare-name filter.

@@ -22,6 +22,10 @@ function createNoPicFlow({ seatalk, googleSheets, updateProcessing, now = Date.n
       return;
     }
     if (classification.intent === "list_tasks") {
+      if (Object.values(classification.filters || {}).includes("__missing_sender__")) {
+        await reply(record, "Không xác định được email của bạn để lọc task. Vui lòng kiểm tra thông tin tài khoản SeaTalk rồi thử lại.");
+        return;
+      }
       if (!googleSheets.isConfigured() || !googleSheets.isAuthorized()) {
         await reply(record, "Google Sheets chưa sẵn sàng. Kiểm tra cấu hình service account và quyền share Sheet.");
         updateProcessing(record, { sheet: { status: googleSheets.isConfigured() ? "auth_required" : "not_configured" } });

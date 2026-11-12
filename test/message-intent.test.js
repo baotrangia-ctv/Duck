@@ -73,3 +73,37 @@ test("natural Vietnamese unfinished-task requests directly produce open filters"
   assert.equal(classifyNoPicIntent("các task đã xong").filters.status, "DONE");
   assert.equal(classifyNoPicIntent("giao task mới cho @An chưa xong").intent, "unknown");
 });
+
+
+test("giving and receiving first-person queries keep Creator and PIC directions", () => {
+  const options = { senderEmail: "sender@example.com", referenceDate: "2026-10-22" };
+  for (const text of ["task tôi giao", "các task tôi giao", "task mình giao", "task tôi đã giao", "task tôi tạo", "task do tôi tạo", "task tôi assign", "tôi giao cho ai", "task tôi giao cho người khác", "toi giao", "task minh giao", "!!! TASK TÔI GIAO ???", "task P0 tôi giao chưa xong", "task tôi giao quá hạn"]) {
+    const result = classifyNoPicIntent(text, options);
+    assert.equal(result.intent, "list_tasks", text);
+    assert.equal(result.filters.creator, options.senderEmail, text);
+    assert.equal(result.filters.pic, undefined, text);
+  }
+  for (const text of ["task của tôi", "task tôi đang làm", "task được giao cho tôi", "task tôi phải làm", "task duoc giao cho toi"]) {
+    const result = classifyNoPicIntent(text, options);
+    assert.equal(result.intent, "list_tasks", text);
+    assert.equal(result.filters.pic, options.senderEmail, text);
+    assert.equal(result.filters.creator, undefined, text);
+  }
+  assert.equal(classifyNoPicIntent("task tôi giao").filters.creator, "__missing_sender__");
+  const filters = classifyNoPicIntent("task P0 tôi giao chưa xong", options).filters;
+  assert.equal(filters.open, true);
+  assert.equal(filters.priority, "P0");
+  assert.equal(classifyNoPicIntent("task tôi giao quá hạn", options).filters.deadline.scope, "overdue");
+  assert.deepEqual(selectTasks([{ creator: "SENDER@EXAMPLE.COM" }, { creator: "sender@other.com" }], { creator: "Sender@Example.com" }), [{ creator: "SENDER@EXAMPLE.COM" }]);
+});
+
+test("verified giving mentions filter Creator without interpreting bare third-person names", () => {
+  for (const text of ["task @An giao", "task do @An giao"]) {
+    const payload = { event: { message: { text: { content: text, mentioned_list: [{ username: "An", location: text.indexOf("@An"), length: 3, email: "an@example.com" }] } } } };
+    const result = classifyNoPicIntent(text, { payload });
+    assert.equal(result.intent, "list_tasks");
+    assert.equal(result.filters.creator, "an@example.com");
+    assert.equal(result.filters.pic, undefined);
+  }
+  assert.equal(classifyNoPicIntent("task An giao").intent, "unknown");
+});

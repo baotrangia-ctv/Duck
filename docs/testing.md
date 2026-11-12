@@ -112,3 +112,7 @@ The rules evaluator includes 73 fixtures; no live LLM or external service was ca
 
 DONE regression tests cover one-time Creator delivery, self email/code, empty/unresolved Creator,
 DM failure isolation, authorization, write failure, missing row, paused writes and CAS misses.
+
+Intent tests include giving/receiving direction tables, verified giving mentions, combined filters
+and case-insensitive exact Creator matching. Server intent tests verify sender-only Creator rows
+and the missing-sender guard for both Creator and PIC without additional Sheet reads.

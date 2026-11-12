@@ -236,3 +236,25 @@ test("listTasks uses the existing A2:I read path without writes", async () => {
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].creator, "creator@example.com");
 });
+
+
+test("Creator list uses sender email and missing identity fails before reading Sheets", async () => {
+  const context = setup();
+  context.tasks.splice(1);
+  context.tasks.push({ ...context.tasks[0], id: 99, creator: "someone@example.com", pic: "sender@example.com" });
+  await context.webhook(record("@bot Các task tôi giao"));
+  assert.match(textOf(context), /người tạo: sender@example.com/);
+  assert.match(textOf(context), /1 task/);
+  assert.match(textOf(context), /#1 ·/);
+  assert.doesNotMatch(textOf(context), /#99/);
+  const missing = record("@bot task tôi giao");
+  missing.parsed.email = "";
+  await context.webhook(missing);
+  assert.match(textOf(context), /Không xác định được email/);
+  assert.equal(context.reads(), 1);
+  const picMissing = record("@bot task của tôi");
+  picMissing.parsed.email = "";
+  await context.webhook(picMissing);
+  assert.match(textOf(context), /Không xác định được email/);
+  assert.equal(context.reads(), 1);
+});

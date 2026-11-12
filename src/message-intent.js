@@ -11,9 +11,15 @@ function classifyNoPicIntent(text, { payload, senderEmail, referenceDate = getRe
   if (has(value, "(?:assign|giao|tạo|tao|log|ghi)\\s+(?:task|việc|viec)")) return { intent: "unknown" };
   if (has(value, "link|đường dẫn|duong dan") && has(value, "tasks?|sheet")) return { intent: "get_sheet_link" };
   if (has(value, "task\\s+sheet") && has(value, "ở đâu|o dau")) return { intent: "get_sheet_link" };
-  const list = has(value, "list|liệt kê|liet ke|danh sách|danh sach|lọc|loc|xem|các|cac|những|nhung")
+  const mentions = verifiedMentions(payload?.event?.message?.text?.content ?? payload?.event?.message?.text?.plain_text ?? text, payload);
+  const selfCreator = has(value, "(?:tôi|toi|mình|minh)\\s+(?:(?:đã|da)\\s+)?(?:giao|tạo|tao|assign)");
+  const selfPic = has(value, "(?:giao\\s+cho\\s+(?:tôi|toi|mình|minh)|(?:tôi|toi|mình|minh)\\s+(?:đang làm|dang lam|phải làm|phai lam))");
+  const givingMention = mentions.find((mention) => (mention.email || mention.user_email || mention.email_address)
+    && /^\s+(?:giao|tạo|tao|assign)(?![\p{L}\p{N}])/iu.test(value.slice(mention.location + mention.length)));
+  const bareGivingQuery = has(value, "^(?:tôi|toi|mình|minh)\\s+giao(?:\\s+cho\\s+ai)?[!?.,\\s]*$");
+  const list = selfCreator || selfPic || Boolean(givingMention) || has(value, "list|liệt kê|liet ke|danh sách|danh sach|lọc|loc|xem|các|cac|những|nhung")
     || has(value, "tasks?\\s+(?:(?:nào|nao)\\s+)?(?:của|cua|do|đang|dang|chưa|chua|đã|da|quá hạn|qua han|p[012]|todo|done|not do|in progress)");
-  if (!list || !has(value, "tasks?|công việc|cong viec")) return { intent: "unknown" };
+  if (!list || (!has(value, "tasks?|công việc|cong viec") && !bareGivingQuery && !givingMention)) return { intent: "unknown" };
 
   const filters = {};
   if (has(value, "chưa\\s+(?:xong|hoàn thành|hoàn tất|done)|chua\\s+(?:xong|hoan thanh|hoan tat|done)")) filters.open = true;
@@ -23,7 +29,6 @@ function classifyNoPicIntent(text, { payload, senderEmail, referenceDate = getRe
   }
   const priority = value.match(boundary("p[012]"))?.[0];
   if (priority) filters.priority = priority.toUpperCase();
-  const mentions = verifiedMentions(payload?.event?.message?.text?.content ?? payload?.event?.message?.text?.plain_text ?? text, payload);
   const person = mentions.find((mention) => mention.email || mention.user_email || mention.email_address);
   const creator = value.match(boundary("(?:creator|người tạo|nguoi tao)\\s*:?\\s*(@?[^\\s,;!?]+)"))
     || value.match(boundary("do\\s+(@?[^\\s,;!?]+)\\s+(?:tạo|tao)"));
@@ -37,7 +42,10 @@ function classifyNoPicIntent(text, { payload, senderEmail, referenceDate = getRe
   const cleanIdentity = (identity) => String(identity).replace(/^@/, "").toLowerCase();
   if (owner) filters.pic = cleanIdentity(resolveIdentity(owner));
   if (creator) filters.creator = cleanIdentity(resolveIdentity(creator));
-  if (!owner && !creator && (person || email)) filters.pic = cleanIdentity(person?.email || person?.user_email || person?.email_address || email);
+  if (selfCreator) filters.creator = cleanIdentity(senderEmail || "__missing_sender__");
+  if (selfPic) filters.pic = cleanIdentity(senderEmail || "__missing_sender__");
+  if (givingMention) filters.creator = cleanIdentity(givingMention.email || givingMention.user_email || givingMention.email_address);
+  if (!owner && !creator && !selfCreator && !selfPic && !givingMention && (person || email)) filters.pic = cleanIdentity(person?.email || person?.user_email || person?.email_address || email);
 
   if (has(value, "quá hạn|qua han|overdue")) filters.deadline = { scope: "overdue", before: referenceDate };
   else if (has(value, "hôm nay|hom nay|today")) filters.deadline = { scope: "today", from: referenceDate, to: referenceDate };
@@ -82,8 +90,11 @@ function sheetDateToIso(value) {
 }
 
 function selectTasks(tasks, filters = {}) {
-  const samePerson = (actual, expected) => String(actual || "").toLowerCase() === expected
-    || (!expected.includes("@") && String(actual || "").split("@")[0].toLowerCase() === expected);
+  const samePerson = (actual, expected) => {
+    const identity = String(expected).trim().toLowerCase();
+    const email = String(actual || "").trim().toLowerCase();
+    return email === identity || (!identity.includes("@") && email.split("@")[0] === identity);
+  };
   return tasks.filter((task) => {
     const status = normalizeStatus(task.status);
     if (filters.status && status !== filters.status) return false;
