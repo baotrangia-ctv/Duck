@@ -1,10 +1,14 @@
-const state = { messages: [], google: { tasks: null, feedback: null }, user: null, tab: "tasks" };
+const TABS = ["tasks", "feedback", "github"];
+const state = { messages: [], google: { tasks: null, feedback: null }, github: null, user: null, tab: "tasks" };
 const $ = (selector) => document.querySelector(selector);
 
 function tabFromLocation() {
   const hash = window.location.hash.slice(1);
-  if (["tasks", "feedback"].includes(hash)) return hash;
-  try { return localStorage.getItem("inbox-tab") === "feedback" ? "feedback" : "tasks"; } catch { return "tasks"; }
+  if (TABS.includes(hash)) return hash;
+  try {
+    const remembered = localStorage.getItem("inbox-tab");
+    return TABS.includes(remembered) ? remembered : "tasks";
+  } catch { return "tasks"; }
 }
 
 function visibleMessages() {
@@ -12,12 +16,19 @@ function visibleMessages() {
 }
 
 function selectTab(tab) {
-  state.tab = tab === "feedback" ? "feedback" : "tasks";
+  state.tab = TABS.includes(tab) ? tab : "tasks";
   try { localStorage.setItem("inbox-tab", state.tab); } catch { /* Storage may be disabled. */ }
   for (const button of document.querySelectorAll("[data-bot]")) {
     const selected = button.dataset.bot === state.tab;
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
+  }
+  const github = state.tab === "github";
+  $("#botPanel").hidden = github;
+  $("#githubPanel").hidden = !github;
+  if (github) {
+    renderGithub();
+    return;
   }
   const feedback = state.tab === "feedback";
   const path = feedback ? "/feedback/callback" : "/callback";
@@ -37,7 +48,9 @@ for (const button of document.querySelectorAll("[data-bot]")) {
   button.addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const tab = event.key === "Home" ? "tasks" : event.key === "End" ? "feedback" : state.tab === "tasks" ? "feedback" : "tasks";
+    const index = TABS.indexOf(state.tab);
+    const step = event.key === "ArrowLeft" ? TABS.length - 1 : 1;
+    const tab = event.key === "Home" ? TABS[0] : event.key === "End" ? TABS.at(-1) : TABS[(index + step) % TABS.length];
     window.location.hash = tab;
     selectTab(tab);
     $(`#${tab}Tab`).focus();
@@ -65,6 +78,9 @@ function applyUser(user) {
   const owner = user?.role === "owner";
   $("#clearButton").hidden = !owner;
   $("#testButton").hidden = !owner;
+  $("#githubRepoForm").hidden = !owner;
+  $("#githubTestButton").hidden = !owner;
+  renderGithub();
 }
 
 function formatTime(iso) {
@@ -192,6 +208,91 @@ function render() {
   }
 }
 
+const githubTypeLabels = { PR_OPENED: "PR mới", PR_REOPENED: "PR mở lại", PR_UPDATED: "Commit mới" };
+const githubStatusLabels = { accepted: "Đã nhận", ignored: "Bỏ qua", ping: "Ping" };
+const githubReasonLabels = { unhandled_event: "event không theo dõi", unhandled_action: "action không theo dõi", missing_pull_request: "thiếu thông tin PR" };
+const githubAlertLabels = { none: "—", queued: "Đang chờ", sending: "Đang gửi", sent: "Đã gửi", failed: "Gửi lỗi", duplicate: "Trùng, không gửi lại", not_configured: "Chưa cấu hình" };
+
+function githubEventLabel(item) {
+  if (item.alertType) return githubTypeLabels[item.alertType] || item.alertType;
+  const action = item.action ? ` · ${item.action}` : "";
+  const reason = githubReasonLabels[item.reason] ? ` (${githubReasonLabels[item.reason]})` : "";
+  return `${githubStatusLabels[item.status] || item.status || item.event}${action}${reason}`;
+}
+
+function safeGithubUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" && url.hostname === "github.com" ? url.href : "";
+  } catch { return ""; }
+}
+
+function renderGithub() {
+  const github = state.github || {};
+  const repos = Array.isArray(github.repos) ? github.repos : [];
+  const events = Array.isArray(github.events) ? github.events : [];
+  const owner = state.user?.role === "owner";
+  $("#githubWebhookUrl").textContent = `${window.location.origin}/webhook/github`;
+  $("#githubRepoCount").textContent = `${repos.length} REPO`;
+  $("#githubRepoEmpty").style.display = repos.length ? "none" : "grid";
+  $("#githubRepoList").innerHTML = repos.map((entry) => {
+    const seen = entry.lastDeliveryAt ? `Webhook gần nhất: ${formatDate(entry.lastDeliveryAt)}` : "Chưa nhận webhook từ repo này";
+    const added = entry.addedBy ? ` · thêm bởi ${entry.addedBy}` : "";
+    return `<li><div><span class="github-repo-name">${escapeHtml(entry.repo)}</span><span class="github-repo-meta">${escapeHtml(seen + added)}</span></div>${owner ? `<button class="ghost-button" type="button" data-repo="${escapeHtml(entry.repo)}">Gỡ</button>` : ""}</li>`;
+  }).join("");
+  const checks = [
+    [github.webhookConfigured, "GITHUB_WEBHOOK_SECRET đã cấu hình", "Thiếu GITHUB_WEBHOOK_SECRET: webhook đang bị từ chối."],
+    [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Thiếu GITHUB_ALERT_SEATALK_GROUP_ID."],
+    [github.seatalkConfigured, "SeaTalk app sẵn sàng gửi tin", "Chưa cấu hình SeaTalk app của bot giao việc."],
+  ];
+  $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")
+    + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");
+  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError ? "✓" : "!";
+  $("#githubEventEmpty").style.display = events.length ? "none" : "grid";
+  $("#githubEventTable").style.display = events.length ? "table" : "none";
+  $("#githubEventBody").innerHTML = events.map((item) => {
+    const url = safeGithubUrl(item.url);
+    const pr = item.number ? `#${item.number}${item.title ? ` ${item.title}` : ""}` : "—";
+    const prCell = url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(pr)}</a>` : escapeHtml(pr);
+    const error = item.alertError ? `<span class="github-alert-error">${escapeHtml(item.alertError)}</span>` : "";
+    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(githubEventLabel(item))}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${error}</td></tr>`;
+  }).join("");
+}
+
+function applyGithub(github) {
+  if (!github || typeof github !== "object") {
+    state.github = null;
+  } else {
+    state.github = { ...github, events: Array.isArray(github.events) ? github.events : state.github?.events || [] };
+  }
+  renderGithub();
+}
+
+async function loadGithub() {
+  try {
+    const response = await apiFetch("/api/github");
+    if (!response.ok) throw new Error("Không tải được trạng thái GitHub");
+    applyGithub(await response.json());
+  } catch { applyGithub(null); }
+}
+
+function setGithubMessage(text, error = false) {
+  const message = $("#githubRepoMessage");
+  message.textContent = text;
+  message.dataset.state = error ? "error" : "ok";
+}
+
+async function sendGithubRequest(method, path, body) {
+  const response = await apiFetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.ok === false) throw new Error(data.error || "Thao tác thất bại.");
+  return data;
+}
+
 function setConnection(stateName, label) {
   const status = $("#connectionState");
   status.dataset.state = stateName;
@@ -258,7 +359,19 @@ function connectStream() {
   stream.onopen = () => setConnection("online", "Đang lắng nghe");
   stream.onmessage = (event) => {
     const payload = JSON.parse(event.data);
-    if (payload.type === "snapshot") applySnapshot(payload.messages);
+    if (payload.type === "snapshot") {
+      applySnapshot(payload.messages);
+      if (payload.github) applyGithub(payload.github);
+    }
+    if (payload.type === "github_status") applyGithub({ ...payload.github, events: state.github?.events || [] });
+    if (payload.type === "github_event" && state.github) {
+      state.github.events = [payload.event, ...(state.github.events || []).filter((item) => item.id !== payload.event.id)].slice(0, 100);
+      renderGithub();
+    }
+    if (payload.type === "github_event_update" && state.github) {
+      state.github.events = (state.github.events || []).map((item) => item.id === payload.id ? payload.event : item);
+      renderGithub();
+    }
     if (payload.type === "message") {
       const counts = new Map();
       state.messages = [payload.message, ...state.messages].filter((message) => {
@@ -316,6 +429,56 @@ $("#copyButton").addEventListener("click", async () => {
   setTimeout(() => { button.textContent = "⧉"; }, 1400);
 });
 
+$("#githubRepoForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = $("#githubRepoInput");
+  const repo = String(input.value || "").trim();
+  if (!repo) return;
+  $("#githubRepoSubmit").disabled = true;
+  try {
+    const data = await sendGithubRequest("POST", "/api/github/repos", { repo });
+    input.value = "";
+    setGithubMessage(`Đã đăng ký ${data.repo.repo}. Hãy thêm webhook trên GitHub cho repo này.`);
+    await loadGithub();
+  } catch (error) {
+    setGithubMessage(error.message, true);
+  } finally {
+    $("#githubRepoSubmit").disabled = false;
+  }
+});
+
+$("#githubRepoList").addEventListener("click", async (event) => {
+  const repo = event.target?.dataset?.repo;
+  if (!repo || !confirm(`Gỡ ${repo} khỏi danh sách theo dõi? Bot sẽ không gửi alert cho repo này nữa.`)) return;
+  try {
+    await sendGithubRequest("DELETE", "/api/github/repos", { repo });
+    setGithubMessage(`Đã gỡ ${repo}. Có thể xóa webhook tương ứng trên GitHub.`);
+    await loadGithub();
+  } catch (error) {
+    setGithubMessage(error.message, true);
+  }
+});
+
+$("#githubTestButton").addEventListener("click", async () => {
+  const button = $("#githubTestButton");
+  button.disabled = true;
+  try {
+    await sendGithubRequest("POST", "/api/github/test-alert");
+    setGithubMessage("Đã gửi alert thử vào group SeaTalk.");
+  } catch (error) {
+    setGithubMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#githubCopyButton").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("#githubWebhookUrl").textContent);
+  const button = $("#githubCopyButton");
+  button.textContent = "✓";
+  setTimeout(() => { button.textContent = "⧉"; }, 1400);
+});
+
 $("#logoutButton").addEventListener("click", async () => {
   const response = await apiFetch("/auth/logout", { method: "POST" });
   if (response.ok) window.location.assign("/login?loggedout=1");
@@ -331,6 +494,7 @@ async function initializeDashboard() {
   await Promise.all([
     loadMessages().catch(() => setConnection("offline", "Không kết nối được")),
     loadGoogleStatus(),
+    loadGithub(),
   ]);
   connectStream();
 }

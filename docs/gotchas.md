@@ -359,3 +359,13 @@ PIC email; the existing server resolver uses the sender employee code for the ca
 Explicit labels, email assignees and person mentions (including offset zero) win over fallback.
 Vague `tôi cần giúp đỡ` still shows the three-option menu. These are deterministic
 language heuristics, not general grammatical analysis; new phrasings need regression coverage.
+
+## GitHub PR alerts depend on webhooks and a local repo file
+
+Each registered repo still needs a webhook added by a GitHub repo admin; registration alone does
+not subscribe. The webhook secret must equal GITHUB_WEBHOOK_SECRET and the content type must be
+application/json (form-encoded deliveries get 415). Registered repos live in
+`.data/github-repos.json`, which is not committed and is not packaged by the Demo System ZIP: a
+fresh deploy starts with an empty list unless that file is restored. The event table and dedupe
+caches are in memory, so a restart clears history and a later GitHub redelivery of an old event
+can alert again. Deliveries missed while the server is down are not backfilled.

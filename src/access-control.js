@@ -4,6 +4,7 @@ const publicRoutes = new Set([
   "POST /callback",
   "POST /seatalk/callback",
   "POST /webhook/seatalk",
+  "POST /webhook/github",
   "GET /healthz",
   "GET /login",
   "GET /login.html",
@@ -18,6 +19,7 @@ const viewerRoutes = new Set([
   "GET /api/health",
   "GET /api/feedback/google/status",
   "GET /api/google/status",
+  "GET /api/github",
   "POST /auth/logout",
 ]);
 
@@ -25,11 +27,14 @@ const ownerRoutes = new Set([
   "DELETE /api/messages",
   "POST /api/feedback/test-message",
   "POST /api/test-message",
+  "POST /api/github/repos",
+  "DELETE /api/github/repos",
+  "POST /api/github/test-alert",
 ]);
 
 function isStaticPath(pathname) {
   if (!pathname.startsWith("/")) return false;
-  if (["/feedback/callback", "/webhook/seatalk-feedback", "/callback", "/seatalk/callback", "/webhook/seatalk", "/healthz"].includes(pathname)) return false;
+  if (["/feedback/callback", "/webhook/seatalk-feedback", "/callback", "/seatalk/callback", "/webhook/seatalk", "/webhook/github", "/healthz"].includes(pathname)) return false;
   return !pathname.startsWith("/api/") && !pathname.startsWith("/auth/");
 }
 

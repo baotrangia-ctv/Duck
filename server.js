@@ -43,6 +43,8 @@ import { handleTaskAcknowledgement as processTaskAcknowledgement } from "./src/t
 import { handleTaskDone } from "./src/task-done.js";
 import { isBotAddressed } from "./src/message-mentions.js";
 import { createNoPicFlow } from "./src/no-pic-flow.js";
+import { createGithubRepoRegistry } from "./src/github-repos.js";
+import { createGithubWatcher } from "./src/github-watch.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
 import { parseConfirmationButtonValue } from "./src/confirmation-routing.js";
 import {
@@ -201,6 +203,15 @@ const googleLogin = createGoogleLogin({
   allowlist: authAllowlist,
   sessionManager,
 });
+// GitHub PR alerts reuse the Tasks SeaTalk app and post into one fixed group.
+const githubWatcher = createGithubWatcher({
+  secret: process.env.GITHUB_WEBHOOK_SECRET || "",
+  groupId: String(process.env.GITHUB_ALERT_SEATALK_GROUP_ID || "").trim(),
+  seatalk,
+  registry: createGithubRepoRegistry({ path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json") }),
+  broadcast: (packet) => broadcast(packet),
+});
+if (!process.env.GITHUB_WEBHOOK_SECRET) console.info("GitHub PR alerts: disabled (GITHUB_WEBHOOK_SECRET is empty).");
 const maxMessages = 100;
 const messages = [];
 const clients = new Set();
@@ -1391,7 +1402,7 @@ function handleStream(request, response, session) {
     "Cache-Control": "no-store",
     Connection: "keep-alive",
   });
-  response.write(`data: ${JSON.stringify({ type: "snapshot", messages })}\n\n`);
+  response.write(`data: ${JSON.stringify({ type: "snapshot", messages, github: githubWatcher.snapshot() })}\n\n`);
   clients.add(response);
   let sessionTimer = null;
   const removeClient = () => {
@@ -1567,7 +1578,7 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const webhookPath = ["/callback", "/seatalk/callback", "/webhook/seatalk", "/feedback/callback", "/webhook/seatalk-feedback"].includes(pathname);
+  const webhookPath = ["/callback", "/seatalk/callback", "/webhook/seatalk", "/feedback/callback", "/webhook/seatalk-feedback", "/webhook/github"].includes(pathname);
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !webhookPath && hasInvalidOrigin(request)) {
     sendJson(response, 403, { ok: false, error: "Bạn không có quyền thực hiện thao tác này" });
     return;
@@ -1713,6 +1724,45 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (request.method === "POST" && pathname === "/webhook/github") {
+    let rawBody;
+    try {
+      rawBody = await readRequestBody(request);
+    } catch (error) {
+      sendJson(response, 413, { ok: false, error: error.message });
+      return;
+    }
+    const result = githubWatcher.handleDelivery({ headers: request.headers, rawBody });
+    sendJson(response, result.statusCode, result.body);
+    return;
+  }
+
+  if (request.method === "GET" && pathname === "/api/github") {
+    sendJson(response, 200, { ok: true, ...githubWatcher.snapshot() });
+    return;
+  }
+
+  if ((request.method === "POST" || request.method === "DELETE") && pathname === "/api/github/repos") {
+    let body;
+    try {
+      body = JSON.parse((await readRequestBody(request)).toString("utf8") || "{}");
+    } catch {
+      sendJson(response, 400, { ok: false, error: "Body phải là JSON hợp lệ" });
+      return;
+    }
+    const result = request.method === "POST"
+      ? githubWatcher.addRepo(body?.repo, { addedBy: request.auth?.email || "" })
+      : githubWatcher.removeRepo(body?.repo);
+    sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true, repo: result.repo } : { ok: false, error: result.error });
+    return;
+  }
+
+  if (request.method === "POST" && pathname === "/api/github/test-alert") {
+    const result = await githubWatcher.sendTestAlert({ requestedBy: request.auth?.email || "" });
+    sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true } : { ok: false, error: result.error });
+    return;
+  }
+
   if (request.method === "POST" && pathname === "/api/feedback/test-message") {
     const { record } = addMessage({
       event_id: `feedback-demo-${Date.now()}`, event_type: "message_from_bot_subscriber",
@@ -1752,6 +1802,7 @@ server.listen(port, host, () => {
   console.log(`Server bind: ${host}:${port}`);
   console.log(`Webhook callback: http://localhost:${port}/callback`);
   if (signingSecret) console.log("SeaTalk signature verification: enabled");
+  console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
 });
 
 process.on("SIGINT", () => server.close(() => process.exit(0)));

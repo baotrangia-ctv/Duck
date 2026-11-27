@@ -106,3 +106,27 @@ test("live messages retain 100 records per bot and processing still reaches the 
     assert.equal(s.api.state.messages.at(-1).processing.sheet.status, "written");
   }
 });
+
+test("GitHub tab shows repos and escaped live PR events; only owners can change repos", async () => {
+  for (const role of ["owner", "viewer"]) {
+    const s = setup({ role, hash: "#github" }); await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(s.node("#botPanel").hidden, true);
+    assert.equal(s.node("#githubPanel").hidden, false);
+    assert.equal(s.node("#githubRepoForm").hidden, role !== "owner");
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "snapshot", messages: [], github: {
+      webhookConfigured: true, groupConfigured: false, seatalkConfigured: true,
+      repos: [{ repo: "owner/repo", addedBy: "o@example.com", lastDeliveryAt: null }],
+      events: [{ id: "e1", receivedAt: "2026-11-27T01:00:00Z", repo: "owner/repo", number: 3, title: "<b>x</b>", url: "javascript:alert(1)", alertType: "PR_OPENED", alertStatus: "sent", sender: "a" }],
+    } }) });
+    assert.equal(s.node("#githubWebhookUrl").textContent, "http://localhost/webhook/github");
+    assert.match(s.node("#githubRepoList").innerHTML, /owner\/repo/);
+    assert.equal(/data-repo=/.test(s.node("#githubRepoList").innerHTML), role === "owner");
+    assert.match(s.node("#githubStatusList").innerHTML, /Thiếu GITHUB_ALERT_SEATALK_GROUP_ID/);
+    const body = s.node("#githubEventBody").innerHTML;
+    assert.match(body, /&lt;b&gt;x&lt;\/b&gt;/);
+    assert.doesNotMatch(body, /javascript:/);
+    assert.match(body, /PR mới/);
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_event_update", id: "e1", event: { id: "e1", repo: "owner/repo", alertType: "PR_OPENED", alertStatus: "failed", alertError: "SeaTalk down" } }) });
+    assert.match(s.node("#githubEventBody").innerHTML, /Gửi lỗi.*SeaTalk down/);
+  }
+});

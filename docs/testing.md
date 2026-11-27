@@ -29,6 +29,7 @@ compares fixture expectations for deadline, priority, and task.
 | test/google-sheets.test.js | Service-account status, Sheet access cache, and 403/404 error mapping |
 | test/allowlist.test.js | Missing/invalid files, mtime reloads, email normalization, and role precedence |
 | test/session.test.js | HMAC cookies, tampering/expiry, renewal threshold, flags, and secret persistence |
+| test/github-watch.test.js | GitHub HMAC, repo names, alerting actions, card text, delivery/alert dedupe, rejections, unregistered repos, unconfigured/failed sends and retry, registry persistence and route roles |
 | test/access-control.test.js | Public/viewer/owner route matrix, HTML redirects, unknown routes, loopback and same-origin policy |
 | test/google-login.test.js | Signed OAuth state, restart/expiry, cookie binding, error codes and safe logs, host redirect, login-page behavior, verified email, allowlist, and session issuance |
 | test/task-acknowledgement.test.js | PIC-only acknowledgement, Sheet re-read/write, UpdatedAt, idempotence, final statuses, and card update |

@@ -51,6 +51,7 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | src/session.js | Signed, sliding dashboard session cookies |
 | src/google-login.js | Google login state, token exchange, verified-email allowlisting |
 | src/access-control.js | Dashboard/API route-role table and same-origin checks |
+| src/github-webhook.js, src/github-repos.js, src/github-watch.js | GitHub PR webhook verification, registered repos and SeaTalk group alerts |
 | src/thread-sessions.js | In-memory thread/task model and routing |
 | src/confirmation-auth.js | Identity checks for confirmations and updates |
 | src/confirmation-routing.js | Callback button-value parser |
@@ -61,7 +62,7 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | test/ | node:test suites, extraction evaluator, fixtures |
 | docs/ | Agent entry points, architecture, flows, config, testing, gotchas |
 
-## Architecture in 11 lines
+## Architecture in 12 lines
 
 1. SeaTalk POSTs events to /callback (also /seatalk/callback and /webhook/seatalk).
 2. handleWebhook parses JSON, optionally checks the Signature header, and deduplicates events.
@@ -75,7 +76,10 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 9. GoogleSheetsClient appends a TODO row; the PIC receives an interactive DM and can acknowledge it
    to set IN PROGRESS.
 10. Feedback callbacks use `/feedback/callback` (alias `/webhook/seatalk-feedback`) and their own app/signing secret. Feedback drafts never enter task routing; the dashboard filters bot-tagged records in two tabs.
-11. Dashboard/API routes require an allowlisted session; snapshots and processing changes use
+11. GitHub `POST /webhook/github` (HMAC with GITHUB_WEBHOOK_SECRET) alerts the fixed group
+    GITHUB_ALERT_SEATALK_GROUP_ID via the Tasks app when a registered repo opens/reopens a PR or
+    pushes commits to it; owners register repos on the dashboard GitHub PR tab.
+12. Dashboard/API routes require an allowlisted session; snapshots and processing changes use
     /api/stream SSE, while webhook routes stay public for SeaTalk callbacks.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/flows.md](docs/flows.md).

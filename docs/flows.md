@@ -365,3 +365,30 @@ PIC email; the existing server resolver uses the sender employee code for the ca
 Explicit labels, email assignees and person mentions (including offset zero) win over fallback.
 Vague `tôi cần giúp đỡ` still shows the three-option menu. These are deterministic
 language heuristics, not general grammatical analysis; new phrasings need regression coverage.
+
+## GitHub PR alerts
+
+    owner registers owner/name on the dashboard GitHub PR tab
+      -> .data/github-repos.json (GITHUB_REPOS_PATH), atomic temp-file rename
+    repo admin adds a GitHub webhook: Payload URL /webhook/github, application/json,
+      Secret = GITHUB_WEBHOOK_SECRET, event "Pull requests"
+    GitHub POST /webhook/github
+      -> 503 without secret; 415 unless application/json; 401 unless X-Hub-Signature-256
+         is HMAC-SHA256(secret, raw body); 400 on invalid JSON
+      -> X-GitHub-Delivery dedupe (last 1000); a redelivery returns status duplicate
+      -> unregistered repo: 202, console log only, never shown on the dashboard
+      -> ping: records "Webhook gần nhất" for the repo
+      -> pull_request opened / reopened / synchronize: PR_OPENED / PR_REOPENED / PR_UPDATED
+         other actions and events: recorded as ignored
+      -> alert ID sha1(repo|number|type|headSha) dedupe (last 2000)
+      -> HTTP 200 is sent first; then Tasks SeaTalkClient.sendGroupChat posts an
+         interactive card to GITHUB_ALERT_SEATALK_GROUP_ID
+      -> SSE github_event / github_event_update packets; the GitHub PR tab shows alert status
+
+The webhook payload is the source of truth (PRWatcher handoff option A), so
+no GitHub token, polling or `gh` CLI is involved. `synchronize` payloads carry `before`/`after`
+but no commit list; the card shows both short SHAs, the PR commit count and a compare link.
+A failed or unconfigured send removes the alert and delivery IDs from the caches, so a manual
+"Redeliver" in GitHub's webhook settings retries it. Missing webhook deliveries (GitHub outage,
+server down) are not backfilled. Viewers see the tab read-only; owners register/remove repos and
+can send a sample alert to check the group. The Tasks bot app must be a member of the group.

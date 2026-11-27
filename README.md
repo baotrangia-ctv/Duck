@@ -126,6 +126,8 @@ Nếu muốn dùng Compass trực tiếp (theo mẫu project `Claude`), đặt `
 - `POST /auth/logout` — đăng xuất phiên hiện tại.
 - `GET /api/me`, `/api/messages`, `/api/stream`, `/api/health`, `/api/google/status` — cần phiên owner hoặc viewer.
 - `POST /api/test-message` và `DELETE /api/messages` — chỉ owner.
+- `POST /webhook/github` — webhook GitHub (bắt buộc chữ ký `X-Hub-Signature-256`).
+- `GET /api/github` — owner/viewer; `POST`/`DELETE /api/github/repos` và `POST /api/github/test-alert` — chỉ owner.
 
 `GET /api/health` cần đăng nhập và trả trạng thái extractor, outbound SeaTalk và Google Sheets (`taskExtractor`, `taskExtractionConfigured`, `seatalkConfigured`, `googleSheetsWriteEnabled`, `googleSheetsConfigured`, `googleSheetsAuthorized`, `googleServiceAccountEmail`). Dùng `GET /healthz` cho liveness không cần đăng nhập.
 
@@ -225,3 +227,25 @@ are preserved, so previously sent menus still work. No extra button_group is add
 Natural list requests such as “các task chưa xong”, “task chưa hoàn thành”, “lọc tasks chưa
 done” and unaccented/NFD equivalents go directly to read-only listing without a menu click.
 Unfinished means all statuses except DONE and NOT DO; greeting/help requests still show the menu.
+
+## Alert GitHub PR qua SeaTalk
+
+Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** hoặc **PR có commit mới** (push lên nhánh của PR), bot giao việc gửi card vào **một group SeaTalk cố định**.
+
+1. Cấu hình trong `.env` (không commit giá trị thật):
+
+   ```dotenv
+   GITHUB_WEBHOOK_SECRET=chuoi_ngau_nhien_dai
+   GITHUB_ALERT_SEATALK_GROUP_ID=group_id_nhan_alert
+   ```
+
+   Bot giao việc (app `TASKS_SEATALK_*`) phải đã được thêm vào group đó. Restart server sau khi đổi `.env`.
+2. Mở dashboard → tab **GitHub PR**. Owner nhập `owner/name` (hoặc URL GitHub) rồi bấm **Đăng ký**. Danh sách lưu ở `.data/github-repos.json` (đổi bằng `GITHUB_REPOS_PATH`). Bấm **Gửi alert thử** để kiểm tra group.
+3. Trên GitHub (cần quyền admin repo): **Settings → Webhooks → Add webhook**
+   - Payload URL: `https://<domain>/webhook/github` (copy ở tab GitHub PR).
+   - Content type: `application/json`.
+   - Secret: đúng giá trị `GITHUB_WEBHOOK_SECRET`.
+   - Events: **Let me select individual events → Pull requests**.
+4. GitHub gửi `ping`; tab GitHub PR hiện "Webhook gần nhất" cho repo. Mỗi PR mới/commit mới xuất hiện realtime kèm trạng thái gửi alert.
+
+Webhook từ repo chưa đăng ký chỉ được ghi log, không gửi alert. Nếu gửi SeaTalk lỗi, dùng **Redeliver** trong trang webhook của GitHub để gửi lại. Lịch sử sự kiện chỉ nằm trong bộ nhớ; danh sách repo không nằm trong ZIP deploy nên cần đăng ký lại (hoặc khôi phục file) sau khi deploy mới.

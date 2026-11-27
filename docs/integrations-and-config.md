@@ -42,6 +42,9 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | false | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_EXTRACTOR | rules | Optional group | Separate feedback app/Sheet; shared service account |
+| GitHub | GITHUB_WEBHOOK_SECRET | empty | For PR alerts | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
+| GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the Tasks bot must be a member |
+| GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
 
 ## Environment maintenance and deployment profiles
 
@@ -92,6 +95,10 @@ no CORS headers.
 | POST | /callback | SeaTalk callback | Public; optional Signature header check |
 | POST | /seatalk/callback | Callback alias | Public; optional Signature header check |
 | POST | /webhook/seatalk | Callback alias | Public; optional Signature header check |
+| POST | /webhook/github | GitHub pull_request/ping webhook; alerts the SeaTalk group | Public; required X-Hub-Signature-256 |
+| GET | /api/github | GitHub alert configuration, registered repos and recent events | Owner or viewer session |
+| POST, DELETE | /api/github/repos | Register or remove a repo; JSON body `{ "repo": "owner/name" }` | Owner session; same-origin |
+| POST | /api/github/test-alert | Send a sample PR alert to the configured group | Owner session; same-origin |
 | GET | /healthz | Liveness response | Public |
 | GET | /auth/login | Redirect to configured callback origin if Host differs, then start Google sign-in | Public |
 | GET | /auth/google/callback | Complete Google sign-in | Public; signed ten-minute state and matching cookie |

@@ -51,6 +51,9 @@
 | [../src/allowlist.js](../src/allowlist.js) | Reloadable owner/viewer allowlist | createAllowlist | Changing dashboard access |
 | [../src/session.js](../src/session.js) | Signed sliding session cookies and secret persistence | createSessionManager | Changing dashboard sessions |
 | [../src/google-login.js](../src/google-login.js) | State-bound Google login and verified-email allowlisting | createGoogleLogin | Changing login flow |
+| [../src/github-webhook.js](../src/github-webhook.js) | GitHub signature check, repo-name normalization, pull_request classification | verifyGithubSignature, classifyGithubDelivery, normalizeRepoName | Changing which GitHub events alert |
+| [../src/github-repos.js](../src/github-repos.js) | Persisted registered-repo list | createGithubRepoRegistry | Changing repo registration storage |
+| [../src/github-watch.js](../src/github-watch.js) | Webhook handling, event history, SeaTalk group alert card | createGithubWatcher, buildGithubPrAlertMessage | Changing GitHub PR alert behavior |
 | [../src/access-control.js](../src/access-control.js) | Route-role policy and request-origin checks | authorizeRequest | Changing access policy |
 | [../src/thread-sessions.js](../src/thread-sessions.js) | Thread tasks and clarification routing | createThreadSession, resolveTaskRoute, reopenTaskForConfirmation | Changing thread task behavior |
 | [../src/confirmation-auth.js](../src/confirmation-auth.js) | Creator, PIC, and clicker authorization | isConfirmationClickAuthorized, isTaskMessageUpdateAuthorized | Changing permissions |

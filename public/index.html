@@ -34,6 +34,7 @@
       <nav class="bot-tabs" role="tablist" aria-label="Chọn bot">
         <button id="tasksTab" role="tab" aria-controls="botPanel" aria-selected="true" data-bot="tasks" type="button">Tasks Assignment</button>
         <button id="feedbackTab" role="tab" aria-controls="botPanel" aria-selected="false" data-bot="feedback" tabindex="-1" type="button">Feedback Collection</button>
+        <button id="githubTab" role="tab" aria-controls="githubPanel" aria-selected="false" data-bot="github" tabindex="-1" type="button">GitHub PR</button>
       </nav>
       <main class="main-grid" id="botPanel" role="tabpanel" aria-labelledby="tasksTab">
         <section class="workspace" aria-label="Bảng tin nhắn SeaTalk">
@@ -173,6 +174,92 @@
             <div class="event-row"><code>interactive_message_click</code><span>Confirm button</span></div>
             <div class="event-row"><code>new_bot_subscriber</code><span>Đăng ký mới</span></div>
             <div class="event-row"><code>event_verification</code><span>Xác minh URL</span></div>
+          </div>
+        </aside>
+      </main>
+      <main class="main-grid" id="githubPanel" role="tabpanel" aria-labelledby="githubTab" hidden>
+        <section class="workspace" aria-label="Theo dõi pull request GitHub">
+          <div class="intro-row">
+            <div>
+              <p class="section-kicker">GITHUB PULL REQUEST ALERTS</p>
+              <h2>Theo dõi PR</h2>
+              <p class="intro-copy">Repo đã đăng ký có PR mới hoặc PR có commit mới thì bot SeaTalk sẽ gửi alert vào group cấu hình sẵn.</p>
+            </div>
+            <button class="ghost-button" id="githubTestButton" type="button" hidden>Gửi alert thử</button>
+          </div>
+
+          <div class="tasks-card">
+            <div class="tasks-header">
+              <div>
+                <span class="section-kicker">REPOSITORIES</span>
+                <h3>Repo đang theo dõi</h3>
+              </div>
+              <span class="preview-pill" id="githubRepoCount">0 REPO</span>
+            </div>
+            <form class="github-form" id="githubRepoForm" hidden>
+              <label class="field-label" for="githubRepoInput">Đăng ký repo (owner/name hoặc URL GitHub)</label>
+              <div class="github-form-row">
+                <input id="githubRepoInput" name="repo" type="text" autocomplete="off" spellcheck="false" placeholder="owner/name" required />
+                <button class="test-button" id="githubRepoSubmit" type="submit">Đăng ký</button>
+              </div>
+              <p class="github-form-message" id="githubRepoMessage" role="status"></p>
+            </form>
+            <ul class="github-repo-list" id="githubRepoList"></ul>
+            <div class="tasks-empty" id="githubRepoEmpty">
+              <span class="tasks-empty-icon">◇</span>
+              <strong>Chưa có repo nào</strong>
+              <span>Owner đăng ký repo ở form trên, sau đó thêm webhook trên GitHub.</span>
+            </div>
+          </div>
+
+          <div class="tasks-card">
+            <div class="tasks-header">
+              <div>
+                <span class="live-pill"><span class="status-dot"></span> LIVE</span>
+                <h3>Sự kiện GitHub gần đây</h3>
+              </div>
+            </div>
+            <div class="tasks-table-wrap">
+              <table class="github-table" id="githubEventTable">
+                <thead><tr><th>THỜI GIAN</th><th>REPO</th><th>PR</th><th>SỰ KIỆN</th><th>NGƯỜI GỬI</th><th>ALERT SEATALK</th></tr></thead>
+                <tbody id="githubEventBody"></tbody>
+              </table>
+              <div class="tasks-empty" id="githubEventEmpty">
+                <span class="tasks-empty-icon">⌁</span>
+                <strong>Chưa nhận sự kiện</strong>
+                <span>Tạo PR hoặc push commit vào PR của repo đã đăng ký để thấy sự kiện ở đây.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Cấu hình GitHub webhook">
+          <div class="side-card connection-card">
+            <div class="card-heading">
+              <div>
+                <p class="section-kicker">CONNECTION</p>
+                <h3>GitHub webhook</h3>
+              </div>
+              <span class="shield-icon" id="githubStatusIcon" aria-hidden="true">↗</span>
+            </div>
+            <label class="field-label" for="githubWebhookUrl">Payload URL</label>
+            <div class="copy-field">
+              <code id="githubWebhookUrl">http://localhost:3030/webhook/github</code>
+              <button id="githubCopyButton" type="button" aria-label="Sao chép Payload URL">⧉</button>
+            </div>
+            <ul class="github-status-list" id="githubStatusList"></ul>
+          </div>
+
+          <div class="side-card setup-card">
+            <p class="section-kicker">QUICK SETUP</p>
+            <h3>Thêm webhook trên GitHub</h3>
+            <ol class="setup-list">
+              <li><span>01</span><div>Đăng ký repo ở bảng bên trái.</div></li>
+              <li><span>02</span><div>Trên GitHub: <strong>Settings → Webhooks → Add webhook</strong> (cần quyền admin repo).</div></li>
+              <li><span>03</span><div>Dán Payload URL, chọn Content type <strong>application/json</strong>, nhập Secret bằng giá trị <code>GITHUB_WEBHOOK_SECRET</code>.</div></li>
+              <li><span>04</span><div>Chọn <strong>Let me select individual events → Pull requests</strong>, lưu lại. GitHub gửi ping để kiểm tra.</div></li>
+            </ol>
+            <a class="docs-link" href="https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks" target="_blank" rel="noreferrer">Mở tài liệu GitHub <span>↗</span></a>
           </div>
         </aside>
       </main>
