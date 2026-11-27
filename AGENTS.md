@@ -51,6 +51,7 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | src/session.js | Signed, sliding dashboard session cookies |
 | src/google-login.js | Google login state, token exchange, verified-email allowlisting |
 | src/access-control.js | Dashboard/API route-role table and same-origin checks |
+| src/github-settings.js | Website Group ID in GitHubSettings A:D or atomic local file; env fallback and owner-only ID exposure |
 | src/github-card.js | Concise sanitized GitHub PR cards and restricted redirect URLs; live schema unverified |
 | src/github-sheets.js | Dedicated GitHubRepos A:E registry and heads, queued RAW writes and fail-closed startup |
 | src/github-webhook.js, src/github-repos.js, src/github-watch.js, src/github-poller.js | GitHub webhook/poll detection, registered/seed repos, persisted cursors and shared SeaTalk alerts |
@@ -78,8 +79,8 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 9. GoogleSheetsClient appends a TODO row; the PIC receives an interactive DM and can acknowledge it
    to set IN PROGRESS.
 10. Feedback callbacks use `/feedback/callback` (alias `/webhook/seatalk-feedback`) and their own app/signing secret. Feedback drafts never enter task routing; the dashboard filters bot-tagged records in two tabs.
-11. GitHub `POST /webhook/github` (HMAC with GITHUB_WEBHOOK_SECRET) alerts the fixed group
-    GITHUB_ALERT_SEATALK_GROUP_ID via a dedicated GITHUB_SEATALK_* app when a registered repo opens/reopens a PR or
+11. GitHub `POST /webhook/github` (HMAC with GITHUB_WEBHOOK_SECRET) alerts the website-configured group (GitHubSettings A:D, env fallback
+    GITHUB_ALERT_SEATALK_GROUP_ID) via a dedicated GITHUB_SEATALK_* app when a registered repo opens/reopens a PR or
     pushes commits to it; GITHUB_TOKEN enables 30-second polling with budget warnings, a silent baseline, bounded retries and injected timers. Owners register repos in the dedicated GitHubRepos A:E Sheet tab (Tasks spreadsheet by default); files are fallback only without a Sheet. Seeds merge read-only. SIGINT/SIGTERM stop schedulers.
 12. Dashboard/API routes require an allowlisted session; snapshots and processing changes use
     /api/stream SSE, while webhook routes stay public for SeaTalk callbacks.

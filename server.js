@@ -45,6 +45,7 @@ import { isBotAddressed } from "./src/message-mentions.js";
 import { createNoPicFlow } from "./src/no-pic-flow.js";
 import { createGithubRepoRegistry } from "./src/github-repos.js";
 import { createGithubPoller } from "./src/github-poller.js";
+import { createGithubSettings } from "./src/github-settings.js";
 import { GithubSheetsClient } from "./src/github-sheets.js";
 import { createGithubWatcher } from "./src/github-watch.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
@@ -206,18 +207,26 @@ const googleLogin = createGoogleLogin({
   sessionManager,
 });
 // GitHub PR alerts use a dedicated outbound-only SeaTalk app.
+const githubSheets = new GithubSheetsClient({
+  spreadsheetId: process.env.GITHUB_REPOS_SPREADSHEET_ID || runtimeEnv.TASKS_GOOGLE_SHEETS_SPREADSHEET_ID || "",
+  sheetName: process.env.GITHUB_REPOS_SHEET_NAME || "GitHubRepos",
+  tokenProvider: googleTokenProvider,
+});
+const githubSettings = createGithubSettings({
+  sheets: githubSheets,
+  sheetName: process.env.GITHUB_SETTINGS_SHEET_NAME || "GitHubSettings",
+  path: resolve(root, ".data/github-settings.json"),
+  envGroupId: String(process.env.GITHUB_ALERT_SEATALK_GROUP_ID || "").trim(),
+});
 const githubRegistry = createGithubRepoRegistry({
-  sheets: new GithubSheetsClient({
-    spreadsheetId: process.env.GITHUB_REPOS_SPREADSHEET_ID || runtimeEnv.TASKS_GOOGLE_SHEETS_SPREADSHEET_ID || "",
-    sheetName: process.env.GITHUB_REPOS_SHEET_NAME || "GitHubRepos",
-    tokenProvider: googleTokenProvider,
-  }),
+  sheets: githubSheets,
   path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json"),
   seeds: process.env.GITHUB_WATCH_REPOS || "",
 });
 const githubWatcher = createGithubWatcher({
   secret: process.env.GITHUB_WEBHOOK_SECRET || "",
-  groupId: String(process.env.GITHUB_ALERT_SEATALK_GROUP_ID || "").trim(),
+  settings: githubSettings,
+  getGroupId: () => githubSettings.getGroupId(),
   seatalk: new SeaTalkClient({
     appId: process.env.GITHUB_SEATALK_APP_ID || "",
     appSecret: process.env.GITHUB_SEATALK_APP_SECRET || "",
@@ -1758,13 +1767,29 @@ const server = createServer(async (request, response) => {
       sendJson(response, 413, { ok: false, error: error.message });
       return;
     }
+    await Promise.all([githubRegistry.ensureLoaded?.(), githubSettings.ensureLoaded()]);
     const result = githubWatcher.handleDelivery({ headers: request.headers, rawBody });
     sendJson(response, result.statusCode, result.body);
     return;
   }
 
   if (request.method === "GET" && pathname === "/api/github") {
-    sendJson(response, 200, { ok: true, ...githubWatcher.snapshot() });
+    await githubSettings.ensureLoaded();
+    sendJson(response, 200, { ok: true, ...githubWatcher.snapshot(), ...githubSettings.status({ owner: authDisabled || role === "owner" }) });
+    return;
+  }
+
+  if (request.method === "PUT" && pathname === "/api/github/settings") {
+    let body;
+    try {
+      body = JSON.parse((await readRequestBody(request)).toString("utf8"));
+    } catch {
+      sendJson(response, 400, { ok: false, error: "Body phải là JSON hợp lệ" });
+      return;
+    }
+    const result = await githubSettings.save(body?.groupId, { updatedBy: request.auth?.email || "" });
+    githubWatcher.publishRepos();
+    sendJson(response, result.ok ? 200 : result.status, result);
     return;
   }
 
@@ -1832,7 +1857,7 @@ server.listen(port, host, async () => {
   console.log(`Webhook callback: http://localhost:${port}/callback`);
   if (signingSecret) console.log("SeaTalk signature verification: enabled");
   if (process.env.GITHUB_WEBHOOK_SECRET) console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
-  await githubRegistry.ensureLoaded?.();
+  await Promise.all([githubRegistry.ensureLoaded?.(), githubSettings.ensureLoaded()]);
   githubWatcher.publishRepos();
   if (!shuttingDown) githubPoller.start();
 });

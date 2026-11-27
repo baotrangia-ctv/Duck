@@ -46,9 +46,10 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | GitHub | GITHUB_SEATALK_APP_SECRET | empty | With app ID, unless GitHub access token supplied | Requests the GitHub app access token |
 | GitHub | GITHUB_SEATALK_ACCESS_TOKEN | empty | Alternative GitHub credential | Pre-issued token for GitHub PR only |
 | GitHub | GITHUB_WEBHOOK_SECRET | empty | For webhook mode | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
-| GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
+| GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | No | Fallback when no website group setting exists; the dedicated GitHub PR bot must be a member |
 | GitHub | GITHUB_REPOS_SPREADSHEET_ID | TASKS_GOOGLE_SHEETS_SPREADSHEET_ID | For durable registry | Dedicated A:E tab using the shared service account; no Tasks/Feedback write flag |
 | GitHub | GITHUB_REPOS_SHEET_NAME | GitHubRepos | No | Create manually with Repo, Added By, Added At, PR Heads, Last Poll At headers |
+| GitHub | GITHUB_SETTINGS_SHEET_NAME | GitHubSettings | No | Manually create Key, Value, Updated By, Updated At headers (A:D) in the registry spreadsheet |
 | GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Local fallback only without a configured Sheet; resolved relative to repo root |
 | GitHub | GITHUB_TOKEN | empty | For polling mode | GitHub PAT; enables outbound polling independently of webhook mode; never exposed through status/events |
 | GitHub | GITHUB_POLL_INTERVAL_SECONDS | 30 | No | Clamped to 30–3600 seconds; first cycle after about 10 seconds |
@@ -108,6 +109,7 @@ no CORS headers.
 | POST | /webhook/github | GitHub pull_request/ping webhook; alerts the SeaTalk group | Public; required X-Hub-Signature-256 |
 | GET | /api/github | GitHub alert configuration, registered repos and recent events | Owner or viewer session |
 | POST, DELETE | /api/github/repos | Register/remove a repo; polling checks access and saves canonical full_name; seeds reject DELETE with 400; JSON body `{ "repo": "owner/name" }` | Owner session; same-origin |
+| PUT | /api/github/settings | Save `{ "groupId": "..." }`; empty clears website override and uses env fallback | Owner session; same-origin |
 | POST | /api/github/test-alert | Send a sample PR alert to the configured group | Owner session; same-origin |
 | GET | /healthz | Liveness response | Public |
 | GET | /auth/login | Redirect to configured callback origin if Host differs, then start Google sign-in | Public |
@@ -406,7 +408,7 @@ Sheet date contract changes are needed. Restart after editing policy files loade
 ## GitHub mode configuration
 
 Webhook mode needs GITHUB_WEBHOOK_SECRET; polling needs GITHUB_TOKEN. Both can operate together.
-Every selected GitHub configuration in the ZIP packager requires the fixed group and dedicated
+Every selected GitHub configuration in the ZIP packager requires dedicated
 SeaTalk app ID/secret (or SeaTalk access token), plus either detector credential. A webhook secret
 is optional for polling-only deployment. Never reuse a Tasks credential as an implicit fallback.
 
@@ -420,3 +422,23 @@ webhook-only registration uses the same configured registry. GET /api/github and
 At the default 30 seconds, more than 25 repositories triggers a budget warning. The dashboard
 registration cap remains 200 including configured seeds; compare calls and pagination consume extra
 requests. Sheet registrations and heads survive fresh ZIPs. With no configured Sheet, restore both local files to retain cursors.
+
+## GitHub group setting
+
+Create `GitHubSettings` (or `GITHUB_SETTINGS_SHEET_NAME`) manually in the registry spreadsheet
+with `Key | Value | Updated By | Updated At` headers (A:D), shared with the service account as
+Editor. The app writes one `alert_group_id` row using RAW values; it never creates headers.
+Owner-only `PUT /api/github/settings` accepts a trimmed 1–128 character ID made of letters,
+digits, underscores and hyphens; an empty string clears the website value. Writes record the
+session email and ISO timestamp. Tasks A:I and Feedback A:J contracts are unchanged.
+
+A nonempty Sheet value wins over `GITHUB_ALERT_SEATALK_GROUP_ID`. Without a spreadsheet, an
+atomic `.data/github-settings.json` provides the website override instead. Dashboard sources
+are `Website (Google Sheet)`, `Website (file local)` or `Biến môi trường`. Registry and settings
+load before polling starts; inbound alerts also wait for loading. Failed settings reads block
+settings writes, show a safe error and allow env fallback delivery. GET /api/github exposes the
+effective ID only to owners; viewers and all shared SSE packets receive `Đã cấu hình` instead.
+Every send/retry resolves the current group; saving never replays already-sent alerts.
+The packager accepts GitHub profiles without an env group, but still requires dedicated SeaTalk
+credentials and a webhook secret or GitHub token. Fresh ZIP deployment durability relies on the
+Sheet; local development must retain the settings file separately.

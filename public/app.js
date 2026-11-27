@@ -80,6 +80,7 @@ function applyUser(user) {
   $("#testButton").hidden = !owner;
   $("#githubRepoForm").hidden = !owner;
   $("#githubTestButton").hidden = !owner;
+  $("#githubGroupForm").hidden = !owner;
   renderGithub();
 }
 
@@ -282,7 +283,7 @@ function renderGithub() {
   }).join("");
   const checks = [
     [github.webhookConfigured || github.pollingConfigured, `Chế độ: ${[github.webhookConfigured ? "webhook" : "", github.pollingConfigured ? "polling" : ""].filter(Boolean).join(" + ")}`, "Chưa bật chế độ: cần GITHUB_TOKEN hoặc GITHUB_WEBHOOK_SECRET."],
-    [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Thiếu GITHUB_ALERT_SEATALK_GROUP_ID."],
+    [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Chưa cấu hình Group ID (nhập ở dashboard hoặc GITHUB_ALERT_SEATALK_GROUP_ID)"],
     [github.seatalkConfigured, "Bot SeaTalk GitHub PR riêng đã cấu hình", "Thiếu cấu hình bot GitHub PR: GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN."],
   ];
   $("#githubWebhookSetup").hidden = false;
@@ -298,8 +299,11 @@ function renderGithub() {
     + (nextPoll ? `<li>${escapeHtml(nextPoll)}</li>` : "")
     + (pollStatus ? `<li data-ok="false">! ${escapeHtml(pollStatus)}</li>` : "")
     + `<li>${escapeHtml(github.registryStorage || "file local")}</li>`
+    + (github.groupSource ? `<li>${escapeHtml(github.groupSource)}</li>` : "")
+    + (github.settingsError ? `<li data-ok="false">! ${escapeHtml(github.settingsError)}</li>` : "")
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");
-  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !pollStatus ? "✓" : "!";
+  $("#githubGroupValue").textContent = owner ? github.groupId || "Chưa cấu hình" : "";
+  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !github.settingsError && !pollStatus ? "✓" : "!";
   $("#githubEventEmpty").style.display = events.length ? "none" : "grid";
   $("#githubEventTable").style.display = events.length ? "table" : "none";
   $("#githubEventBody").innerHTML = events.map((item) => {
@@ -481,6 +485,23 @@ $("#copyButton").addEventListener("click", async () => {
   const button = $("#copyButton");
   button.textContent = "✓";
   setTimeout(() => { button.textContent = "⧉"; }, 1400);
+});
+
+$("#githubGroupForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("#githubGroupSubmit");
+  const message = $("#githubGroupMessage");
+  button.disabled = true;
+  try {
+    await sendGithubRequest("PUT", "/api/github/settings", { groupId: $("#githubGroupInput").value.trim() });
+    $("#githubGroupInput").value = "";
+    message.textContent = "Đã lưu. Bấm Gửi alert thử để kiểm tra bot đã ở trong group";
+    message.dataset.state = "success";
+    await loadGithub();
+  } catch (error) {
+    message.textContent = error.message;
+    message.dataset.state = "error";
+  } finally { button.disabled = false; }
 });
 
 $("#githubRepoForm").addEventListener("submit", async (event) => {

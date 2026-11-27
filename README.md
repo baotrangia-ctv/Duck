@@ -230,7 +230,7 @@ Unfinished means all statuses except DONE and NOT DO; greeting/help requests sti
 
 ## Alert GitHub PR qua SeaTalk
 
-Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** hoặc **PR có commit mới** (push lên nhánh của PR), bot SeaTalk GitHub PR riêng gửi card vào **một group SeaTalk cố định**.
+Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** hoặc **PR có commit mới** (push lên nhánh của PR), bot SeaTalk GitHub PR riêng gửi card vào **group SeaTalk cấu hình trên dashboard**.
 
 1. Cấu hình trong `.env` (không commit giá trị thật):
 
@@ -240,13 +240,13 @@ Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** ho�
    GITHUB_TOKEN=pat_github_doc_repo
    GITHUB_WATCH_REPOS=owner/repo
    # GITHUB_WEBHOOK_SECRET=chuoi_ngau_nhien_dai
-   GITHUB_ALERT_SEATALK_GROUP_ID=group_id_nhan_alert
+   # GITHUB_ALERT_SEATALK_GROUP_ID=group_id_du_phong
    ```
 
    Tạo app SeaTalk riêng cho GitHub PR và thêm bot đó vào group nhận alert. Có thể dùng `GITHUB_SEATALK_ACCESS_TOKEN` thay cho cặp App ID/App Secret. Bot này chỉ gửi tin nên không cần SeaTalk signing secret hay callback riêng. Restart server sau khi đổi `.env`.
 
    **Chuyển từ bản cũ:** GitHub PR không còn dùng app `TASKS_SEATALK_*`. Bắt buộc cấu hình credentials `GITHUB_SEATALK_*` riêng; thiếu chúng sẽ không gửi alert. Các bot Tasks/Feedback giữ nguyên cấu hình.
-2. Mở dashboard → tab **GitHub PR**. Owner nhập `owner/name` (hoặc URL GitHub) rồi bấm **Đăng ký**. Tạo tab **GitHubRepos** trong Tasks Sheet với hàng tiêu đề **Repo | Added By | Added At | PR Heads | Last Poll At** (A:E). Service account đã có quyền Editor trên Tasks Sheet. Bot tự dùng Sheet này; có thể đổi bằng `GITHUB_REPOS_SPREADSHEET_ID` và `GITHUB_REPOS_SHEET_NAME`. Bot không tự tạo tiêu đề. Nếu không cấu hình Sheet (local), danh sách lưu ở `.data/github-repos.json`. Bấm **Gửi alert thử** để kiểm tra group.
+2. Mở dashboard → tab **GitHub PR**. Owner nhập `owner/name` (hoặc URL GitHub) rồi bấm **Đăng ký**. Tạo tab **GitHubRepos** trong Tasks Sheet với hàng tiêu đề **Repo | Added By | Added At | PR Heads | Last Poll At** (A:E). Service account đã có quyền Editor trên Tasks Sheet. Bot tự dùng Sheet này; có thể đổi bằng `GITHUB_REPOS_SPREADSHEET_ID` và `GITHUB_REPOS_SHEET_NAME`. Bot không tự tạo tiêu đề. Nếu không cấu hình Sheet (local), danh sách lưu ở `.data/github-repos.json`. Tạo thêm tab **GitHubSettings** (đổi tên bằng `GITHUB_SETTINGS_SHEET_NAME`) với tiêu đề **Key | Value | Updated By | Updated At** (A:D). Owner nhập **SeaTalk Group ID nhận alert** trên dashboard rồi bấm **Lưu**; bấm **Gửi alert thử** để kiểm tra bot đã ở trong group.
 3. **Polling (phù hợp khi gateway chặn webhook):** tạo PAT GitHub và đặt `GITHUB_TOKEN`. Fine-grained PAT cần quyền đọc **Pull requests** và **Contents**, chọn từng repo cần theo dõi (có thể cần tổ chức duyệt). Server cần gọi HTTPS ra `api.github.com`. Khi đăng ký, bot kiểm tra quyền truy cập và lưu tên repo chuẩn.
 4. Lần poll đầu sau khoảng 10 giây tạo **baseline, không gửi alert PR cũ**. Các lần tiếp theo mặc định cách nhau 30 giây (bỏ qua nhịp nếu lần trước còn chạy); `GITHUB_POLL_INTERVAL_SECONDS` giới hạn 30–3600. Tab hiển thị chế độ, lần poll gần nhất/tiếp theo, lỗi và thời gian tạm dừng do giới hạn API. Trên 25 repo ở 30 giây sẽ hiện cảnh báo ngân sách API; form vẫn giới hạn 200 repo.
 5. Đặt `GITHUB_WATCH_REPOS=owner/repo,team/another` để giữ danh sách qua deploy ZIP mới. Repo **từ cấu hình** không gỡ được trên dashboard. Đăng ký và trạng thái PR lưu trong Sheet nên giữ được qua deploy ZIP mới. Repo chỉ từ cấu hình không được ghi vào Sheet. Nếu chỉ dùng file local, cần giữ cả danh sách và `GITHUB_POLL_STATE_PATH` qua deploy. Sheet đọc lỗi sẽ dừng poll và tự thử lại; dashboard hiển thị nơi lưu và lỗi. Token hết hạn/401: thay token riêng tư và restart.
@@ -259,3 +259,11 @@ chứng thực tế: nếu API từ chối, bot gửi lại thẻ không có nú
 restart. **Gửi alert thử** gửi mẫu PR cập nhật hai commit, dashboard báo dạng có nút hay fallback.
 GitHub có thể cập nhật danh sách chậm vài giây đến khoảng một phút sau push; chu kỳ 30 giây
 không bảo đảm tổng độ trễ 30 giây. SIGINT/SIGTERM dừng cả poll và lịch thử gửi lại.
+
+Group ID lưu trên website được ưu tiên hơn `GITHUB_ALERT_SEATALK_GROUP_ID`; để trống rồi lưu để
+quay về biến môi trường. Thay group có hiệu lực ngay, kể cả lần thử lại đang chờ; không gửi lại
+alert đã gửi. Tab GitHubSettings giữ cấu hình qua deploy ZIP mới. Khi không có Sheet (local),
+cấu hình lưu ở `.data/github-settings.json`; cần tự giữ file này. Đọc cấu hình lỗi sẽ chặn lưu
+để tránh ghi đè và dùng group dự phòng nếu có. Viewer chỉ thấy “Đã cấu hình”; owner mới thấy ID.
+Hai thẻ **Thêm Webhook trên GitHub** và **Thêm GitHub Token** luôn hiện kèm trạng thái riêng.
+Bảng sự kiện hiển thị commit mới (tối đa ba dòng), draft/force push và liên kết so sánh an toàn.

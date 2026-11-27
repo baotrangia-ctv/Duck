@@ -136,3 +136,5 @@ footer { padding: 0 0 28px; color: var(--muted-2); font-size: 11px; }footer span
 
 .github-event-details { white-space: normal; min-width: 180px; max-width: 340px; }
 .github-commit { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+
+#githubGroupForm { margin-top: 18px; }

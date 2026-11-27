@@ -69,6 +69,7 @@ README/source mismatch in [gotchas](gotchas.md).
 | src/github-watch.js | github-webhook.js | Shared alert queue/dedupe, webhook verification, bounded events and dedicated SeaTalk delivery |
 | src/github-repos.js | github-sheets.js, github-webhook.js, node:fs | Sheet registry, or atomic file fallback, merged with immutable seeds |
 | src/github-sheets.js | sheets-client.js, github-webhook.js | Dedicated A:E registry and changed-head persistence through shared transport/queue |
+| src/github-settings.js | github-sheets.js transport, node:fs | Queued A:D settings or atomic file, env fallback and role-safe status |
 | src/github-card.js | none | Sanitized concise cards, restricted redirect URLs |
 | src/seatalk.js | deadline-status.js | SeaTalk API client and outbound card/text builders |
 | src/thread-sessions.js | No project modules | Pure session/task/clarification model and message-based routing |
@@ -231,3 +232,22 @@ persistence. Unconfigured sends bypass queuing and silently advance baselines. `
 owns bounded, neutralized card text and HTTPS github.com redirect links; the watcher remembers
 API-level button rejection and sends plain-link fallback cards until restart. SIGINT/SIGTERM
 stop both schedulers. Retry/event history remains in memory.
+
+## Website GitHub group configuration
+
+Owners save the target group through `PUT /api/github/settings` on the GitHub dashboard.
+Manually create the `GitHubSettings` tab (override `GITHUB_SETTINGS_SHEET_NAME`) in the registry
+spreadsheet with `Key | Value | Updated By | Updated At` (A:D); the service account needs Editor.
+The nonempty `alert_group_id` value overrides `GITHUB_ALERT_SEATALK_GROUP_ID`; clearing it restores
+the env fallback. Without a spreadsheet, `.data/github-settings.json` is the atomic local fallback.
+Settings and repos load before the first scheduled poll; webhook dispatch and sends also await
+loading. Settings read errors block settings writes and display a safe warning while retaining
+the env fallback. The watcher reads the group at each send, including pending retries, so changes
+need no restart and never replay completed alerts. Only owner GET responses expose the actual
+ID; viewers and shared SSE see a configured marker. Sheet-backed settings survive fresh ZIPs;
+local files must be retained separately. Live writes, fresh-ZIP persistence, new-group delivery
+and SeaTalk redirect acceptance remain unverified by offline tests.
+
+Both Quick Setup cards remain visible with independent configured badges. Recent events use
+five columns and escaped commit first lines (three shown, five stored), draft/force-push labels
+and validated github.com commit/compare links; the source marker appears below the event label.

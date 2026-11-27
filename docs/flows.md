@@ -382,7 +382,7 @@ language heuristics, not general grammatical analysis; new phrasings need regres
          other actions and events: recorded as ignored
       -> alert ID sha1(repo|number|type|headSha) dedupe (last 2000)
       -> HTTP 200 is sent first; then the dedicated GitHub SeaTalkClient.sendGroupChat posts an
-         interactive card to GITHUB_ALERT_SEATALK_GROUP_ID
+         interactive card to the effective website/env group
       -> SSE github_event / github_event_update packets; the GitHub PR tab shows alert status
 
 Webhook mode uses the webhook payload directly and needs no GitHub API token. `synchronize` payloads carry `before`/`after`
@@ -400,7 +400,7 @@ There is no Tasks credential fallback and no inbound SeaTalk callback for this b
 GITHUB_TOKEN independently enables src/github-poller.js. Server startup reports webhook, polling,
 both, or disabled. Owner registration first GETs /repos/owner/name and stores the canonical
 full_name. GITHUB_WATCH_REPOS seeds merge with stored registrations and cannot be deleted through
-the dashboard. All alerts still use the dedicated GitHub bot and fixed SeaTalk group.
+the dashboard. All alerts still use the dedicated GitHub bot and effective website/env SeaTalk group.
 
 After about 10 seconds the injected scheduler runs a cycle; later cycles wait the clamped 30–3600
 second interval (default 30). Repositories run sequentially. An overlapping cycle
@@ -468,3 +468,22 @@ commits in an updated card and reports that form in API/dashboard. SeaTalk error
 and code; rejection logs contain only numeric diagnostics. Offline github-card tests exercise
 exact JSON, unsafe URLs, sanitization/lengths, fallback gates/memory and test-alert reporting.
 Use **Gửi alert thử** only when a real-group check is authorized to verify client button behavior.
+
+## Website GitHub group configuration
+
+Owners save the target group through `PUT /api/github/settings` on the GitHub dashboard.
+Manually create the `GitHubSettings` tab (override `GITHUB_SETTINGS_SHEET_NAME`) in the registry
+spreadsheet with `Key | Value | Updated By | Updated At` (A:D); the service account needs Editor.
+The nonempty `alert_group_id` value overrides `GITHUB_ALERT_SEATALK_GROUP_ID`; clearing it restores
+the env fallback. Without a spreadsheet, `.data/github-settings.json` is the atomic local fallback.
+Settings and repos load before the first scheduled poll; webhook dispatch and sends also await
+loading. Settings read errors block settings writes and display a safe warning while retaining
+the env fallback. The watcher reads the group at each send, including pending retries, so changes
+need no restart and never replay completed alerts. Only owner GET responses expose the actual
+ID; viewers and shared SSE see a configured marker. Sheet-backed settings survive fresh ZIPs;
+local files must be retained separately. Live writes, fresh-ZIP persistence, new-group delivery
+and SeaTalk redirect acceptance remain unverified by offline tests.
+
+Both Quick Setup cards remain visible with independent configured badges. Recent events use
+five columns and escaped commit first lines (three shown, five stored), draft/force-push labels
+and validated github.com commit/compare links; the source marker appears below the event label.

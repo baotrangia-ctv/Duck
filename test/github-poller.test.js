@@ -331,6 +331,7 @@ test("server wiring selects modes, awaits registration checks and stops injected
     let response = reply({ full_name: "Owner/Repo" });
     const globals = {
       runtimeEnv: {}, googleTokenProvider: {}, GithubSheetsClient: class {},
+      createGithubSettings: () => ({ getGroupId: () => "group", status: () => ({}), ensureLoaded: async () => true }),
       root: "/offline", resolve: (...parts) => parts.join("/"),
       process: { env: {
         ...(["webhook", "both"].includes(mode) ? { GITHUB_WEBHOOK_SECRET: "offline-secret" } : {}),

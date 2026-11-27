@@ -436,3 +436,22 @@ resets retry limits; only registrations and heads are durable. Missing sending c
 advances polling heads without queuing old changes. Removing a repo cancels its retry entries.
 SIGINT/SIGTERM stop poll/retry timers, including while startup is awaiting Sheet load. Safe event
 errors expose HTTP status and numeric SeaTalk code, never exception bodies or tokens.
+
+## Website GitHub group configuration
+
+Owners save the target group through `PUT /api/github/settings` on the GitHub dashboard.
+Manually create the `GitHubSettings` tab (override `GITHUB_SETTINGS_SHEET_NAME`) in the registry
+spreadsheet with `Key | Value | Updated By | Updated At` (A:D); the service account needs Editor.
+The nonempty `alert_group_id` value overrides `GITHUB_ALERT_SEATALK_GROUP_ID`; clearing it restores
+the env fallback. Without a spreadsheet, `.data/github-settings.json` is the atomic local fallback.
+Settings and repos load before the first scheduled poll; webhook dispatch and sends also await
+loading. Settings read errors block settings writes and display a safe warning while retaining
+the env fallback. The watcher reads the group at each send, including pending retries, so changes
+need no restart and never replay completed alerts. Only owner GET responses expose the actual
+ID; viewers and shared SSE see a configured marker. Sheet-backed settings survive fresh ZIPs;
+local files must be retained separately. Live writes, fresh-ZIP persistence, new-group delivery
+and SeaTalk redirect acceptance remain unverified by offline tests.
+
+Both Quick Setup cards remain visible with independent configured badges. Recent events use
+five columns and escaped commit first lines (three shown, five stored), draft/force-push labels
+and validated github.com commit/compare links; the source marker appears below the event label.

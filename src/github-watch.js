@@ -23,6 +23,8 @@ function header(headers, name) {
 function createGithubWatcher({
   secret = "",
   groupId = "",
+  getGroupId = () => groupId,
+  settings,
   seatalk,
   registry,
   broadcast = () => {},
@@ -50,7 +52,8 @@ function createGithubWatcher({
       webhookConfigured: Boolean(secret),
       pollingConfigured: Boolean(poller?.enabled),
       polling: poller?.enabled ? poller.status() : null,
-      groupConfigured: Boolean(groupId),
+      groupConfigured: Boolean(getGroupId()),
+      ...settings?.status(),
       seatalkConfigured: Boolean(seatalk?.isConfigured?.()),
       registryError: registry.loadError || "",
       registryStorage: registry.storage || "file local",
@@ -82,7 +85,7 @@ function createGithubWatcher({
   async function sendAlert(alert) {
     const form = buttonsRejected ? "fallback" : "buttons";
     try {
-      const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert, { buttons: !buttonsRejected }));
+      const result = await seatalk.sendGroupChat(getGroupId(), buildGithubPrAlertMessage(alert, { buttons: !buttonsRejected }));
       return { result, form };
     } catch (error) {
       const status = Number(error.httpStatus), code = Number(error.code);
@@ -91,12 +94,12 @@ function createGithubWatcher({
       if (form !== "buttons" || !apiRejection) throw error;
       buttonsRejected = true;
       log.error?.("GitHub PR redirect buttons rejected.", { httpStatus: status, code });
-      const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert, { buttons: false }));
+      const result = await seatalk.sendGroupChat(getGroupId(), buildGithubPrAlertMessage(alert, { buttons: false }));
       return { result, form: "fallback" };
     }
   }
 
-  function canSend() { return Boolean(groupId && seatalk?.isConfigured?.()); }
+  function canSend() { return Boolean(getGroupId() && seatalk?.isConfigured?.()); }
 
   function scheduleRetry() {
     clearTimer(retryTimer);
@@ -119,9 +122,10 @@ function createGithubWatcher({
   }
 
   async function deliverAlert(record, alert) {
+    if (settings) await settings.ensureLoaded();
     if (!canSend()) {
       updateEvent(record, {
-        alertError: !groupId ? "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." : "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR.",
+        alertError: !getGroupId() ? "Chưa cấu hình Group ID (nhập ở dashboard hoặc GITHUB_ALERT_SEATALK_GROUP_ID)" : "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR.",
       });
       return finishAlert(record, alert, "not_configured");
     }
@@ -286,7 +290,8 @@ function createGithubWatcher({
   }
 
   async function sendTestAlert({ requestedBy = "" } = {}) {
-    if (!groupId) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." };
+    if (settings) await settings.ensureLoaded();
+    if (!getGroupId()) return { ok: false, status: 400, error: "Chưa cấu hình Group ID (nhập ở dashboard hoặc GITHUB_ALERT_SEATALK_GROUP_ID)" };
     if (!seatalk?.isConfigured?.()) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR." };
     try {
       const { form } = await sendAlert({

@@ -30,6 +30,7 @@ const ownerRoutes = new Set([
   "POST /api/github/repos",
   "DELETE /api/github/repos",
   "POST /api/github/test-alert",
+  "PUT /api/github/settings",
 ]);
 
 function isStaticPath(pathname) {

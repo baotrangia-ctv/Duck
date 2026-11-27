@@ -251,6 +251,15 @@
               </div>
             </div>
             <ul class="github-status-list" id="githubStatusList"></ul>
+            <form id="githubGroupForm" hidden>
+              <label class="field-label" for="githubGroupInput">SeaTalk Group ID nhận alert</label>
+              <p class="github-form-message" id="githubGroupValue"></p>
+              <div class="github-form-row">
+                <input id="githubGroupInput" name="groupId" type="text" autocomplete="off" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9_-]{1,128}" placeholder="Để trống để dùng biến môi trường" />
+                <button class="test-button" id="githubGroupSubmit" type="submit">Lưu</button>
+              </div>
+              <p class="github-form-message" id="githubGroupMessage" role="status"></p>
+            </form>
           </div>
 
           <div class="side-card setup-card" id="githubWebhookSetup">

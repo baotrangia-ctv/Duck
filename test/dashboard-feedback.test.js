@@ -155,7 +155,7 @@ test("GitHub tab shows repos and escaped live PR events; only owners can change 
     assert.equal(s.node("#githubWebhookUrl").textContent, "http://localhost/webhook/github");
     assert.match(s.node("#githubRepoList").innerHTML, /owner\/repo/);
     assert.equal(/data-repo=/.test(s.node("#githubRepoList").innerHTML), role === "owner");
-    assert.match(s.node("#githubStatusList").innerHTML, /Thiếu GITHUB_ALERT_SEATALK_GROUP_ID/);
+    assert.match(s.node("#githubStatusList").innerHTML, /Chưa cấu hình Group ID/);
     const body = s.node("#githubEventBody").innerHTML;
     assert.match(body, /&lt;b&gt;x&lt;\/b&gt;/);
     assert.doesNotMatch(body, /javascript:/);
@@ -229,4 +229,32 @@ test("GitHub event table has five columns and escaped commit summaries with rest
   const header = markup.match(/id="githubEventTable">([\s\S]*?)<tbody/)[1];
   assert.equal((header.match(/<th>/g) || []).length, 5);
   assert.doesNotMatch(header, /NGƯỜI GỬI/);
+});
+
+test("GitHub Group ID form is owner-only, escapes status and saves or clears without losing errors", async () => {
+  for (const role of ["owner", "viewer"]) {
+    const s = setup({ role }); await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(s.node("#githubGroupForm").hidden, role !== "owner");
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_status", github: {
+      groupConfigured: true, groupSource: "Website (<Sheet>)", settingsError: "<read error>", groupId: role === "owner" ? "owner-group" : "Đã cấu hình",
+    } }) });
+    assert.match(s.node("#githubStatusList").innerHTML, /Website \(&lt;Sheet&gt;\)/);
+    assert.match(s.node("#githubStatusList").innerHTML, /&lt;read error&gt;/);
+    assert.equal(s.node("#githubGroupValue").textContent, role === "owner" ? "owner-group" : "");
+    if (role !== "owner") continue;
+    for (const value of ["new-group", ""]) {
+      s.node("#githubGroupInput").value = value;
+      await s.node("#githubGroupForm").handlers.submit({ preventDefault() {} });
+      const call = s.calls.findLast((item) => item.url === "/api/github/settings");
+      assert.equal(call.options.method, "PUT");
+      assert.equal(JSON.parse(call.options.body).groupId, value);
+      assert.match(s.node("#githubGroupMessage").textContent, /Bấm Gửi alert thử/);
+    }
+    s.globals.fetch = async () => ({ ok: false, status: 503, json: async () => ({ error: "Không lưu được" }) });
+    s.node("#githubGroupInput").value = "keep-on-error";
+    await s.node("#githubGroupForm").handlers.submit({ preventDefault() {} });
+    assert.equal(s.node("#githubGroupInput").value, "keep-on-error");
+    assert.equal(s.node("#githubGroupMessage").dataset.state, "error");
+    assert.equal(s.node("#githubGroupSubmit").disabled, false);
+  }
 });

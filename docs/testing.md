@@ -134,9 +134,9 @@ SeaTalk/Google/provider service is used.
 
 
 Polling tests never start real timers or call GitHub/SeaTalk. Temporary state lives outside the
-workspace and uses fake tokens only. Dashboard DOM fakes verify mode-aware checks, setup visibility,
+workspace and uses fake tokens only. Dashboard DOM fakes verify independent setup badges, both cards always visible,
 seed controls, poll times/errors and escaping. Packaging fixtures verify polling-only acceptance
-and missing detector/group/SeaTalk rejection. Real GitHub permissions/responses, Demo System outbound
+and missing detector/SeaTalk rejection and optional group acceptance. Real GitHub permissions/responses, Demo System outbound
 HTTPS and actual SeaTalk group delivery remain unverified by offline checks.
 
 ## GitHub durability, cards and retries
@@ -158,3 +158,17 @@ HTTPS and actual SeaTalk group delivery remain unverified by offline checks.
 Live SeaTalk redirect schema/client behavior (use Gửi alert thử), GitHub response semantics/lag,
 Demo System outbound access and deployed Google writes remain unverified. DOM fakes verify
 content/SSE behavior; browser layout is a manual check.
+
+## GitHub dashboard settings
+
+`github-settings.test.js` uses temporary files, fake Sheets HTTP transport/queue, injected timers
+and the actual HTTP handler in a VM. It checks role/origin boundaries, type/alphabet/length,
+clear-to-env precedence, audit fields, RAW A:D persistence/restart, read/write failures,
+owner-only ID exposure, load-before-send and dynamic groups for retries. Dashboard DOM fakes
+check owner forms, status sources, save requests, escaped values and error/success copy.
+The startup callback is executed with held registry/settings loads to prove polling waits.
+`dashboard-feedback.test.js` also verifies both setup cards/badges, five event columns,
+commit caps/counts, draft/force-push labels, URL restrictions and message escaping.
+The packager runs only against generated fixture configuration; no workspace credentials or
+live GitHub/Google/SeaTalk endpoints are used. Deployed GitHubSettings writes, persistence after
+a fresh ZIP, delivery to a changed group and test-alert redirect acceptance remain unverified.
