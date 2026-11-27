@@ -243,7 +243,7 @@ function renderGithub() {
   const checks = [
     [github.webhookConfigured, "GITHUB_WEBHOOK_SECRET đã cấu hình", "Thiếu GITHUB_WEBHOOK_SECRET: webhook đang bị từ chối."],
     [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Thiếu GITHUB_ALERT_SEATALK_GROUP_ID."],
-    [github.seatalkConfigured, "SeaTalk app sẵn sàng gửi tin", "Chưa cấu hình SeaTalk app của bot giao việc."],
+    [github.seatalkConfigured, "Bot SeaTalk GitHub PR riêng đã cấu hình", "Thiếu cấu hình bot GitHub PR: GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN."],
   ];
   $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");

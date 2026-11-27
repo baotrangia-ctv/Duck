@@ -146,11 +146,59 @@ test("minimal environment example uses only supported variables and includes the
   const example = readFileSync(".env.example", "utf8");
   const names = [...example.matchAll(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)=/gm)].map((match) => match[1]);
   assert.ok(names.every((name) => runtimeKeys.includes(name)));
-  assert.deepEqual(names.sort(), ["TASKS_SEATALK_APP_ID", "TASKS_SEATALK_APP_SECRET", "TASKS_SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID", "TASKS_GOOGLE_SHEETS_SHEET_NAME", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE", "GITHUB_WEBHOOK_SECRET", "GITHUB_ALERT_SEATALK_GROUP_ID"].sort());
+  assert.deepEqual(names.sort(), ["TASKS_SEATALK_APP_ID", "TASKS_SEATALK_APP_SECRET", "TASKS_SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID", "TASKS_GOOGLE_SHEETS_SHEET_NAME", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE", "GITHUB_WEBHOOK_SECRET", "GITHUB_ALERT_SEATALK_GROUP_ID", "GITHUB_SEATALK_APP_ID", "GITHUB_SEATALK_APP_SECRET", "GITHUB_SEATALK_ACCESS_TOKEN"].sort());
   assert.match(example, /^TASK_EXTRACTOR=rules$/m);
   const inventorySection = readFileSync("docs/integrations-and-config.md", "utf8").split("## Environment maintenance")[0];
   const inventory = [...inventorySection.matchAll(/^\| [^|]+ \| ([A-Z_][A-Z0-9_]*) \|/gm)].map((match) => match[1]);
   assert.deepEqual([...new Set(inventory)].sort(), [...new Set(runtimeKeys)].sort());
+});
+
+test("GitHub packaging includes only its dedicated credentials and rejects incomplete integration groups", { skip: !windows }, () => {
+  for (const mode of ["app", "token", "missing-credentials", "missing-secret", "missing-group"]) {
+    const context = fixture();
+    try {
+      const path = join(context.root, ".env");
+      const github = {
+        GITHUB_WEBHOOK_SECRET: "offline-github-webhook-secret",
+        GITHUB_ALERT_SEATALK_GROUP_ID: "github-group",
+        GITHUB_SEATALK_APP_ID: "github-app",
+        GITHUB_SEATALK_APP_SECRET: "offline-github-app-secret",
+        GITHUB_SEATALK_ACCESS_TOKEN: "offline-github-token",
+      };
+      if (mode === "token") delete github.GITHUB_SEATALK_APP_SECRET;
+      if (mode === "missing-credentials") {
+        delete github.GITHUB_SEATALK_APP_SECRET;
+        delete github.GITHUB_SEATALK_ACCESS_TOKEN;
+      }
+      if (mode === "missing-secret") delete github.GITHUB_WEBHOOK_SECRET;
+      if (mode === "missing-group") delete github.GITHUB_ALERT_SEATALK_GROUP_ID;
+      const original = readFileSync(path, "utf8") + Object.entries(github).map(([key, value]) => `${key}=${value}\n`).join("");
+      writeFileSync(path, original);
+      const result = build(context);
+      assert.doesNotMatch(result.stdout + result.stderr, /offline-github-(?:webhook-secret|app-secret|token)/);
+      assert.equal(readFileSync(path, "utf8"), original);
+      if (mode.startsWith("missing-")) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /Missing optional GitHub group configuration/);
+        assert.equal(existsSync(context.zip), false);
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(JSON.parse(result.stdout).githubSeaTalkMode, mode === "app" ? "app_credentials" : "preissued_token");
+        const archive = inspect(context.zip);
+        assert.match(archive.env, /^GITHUB_WEBHOOK_SECRET=offline-github-webhook-secret$/m);
+        assert.match(archive.env, /^GITHUB_ALERT_SEATALK_GROUP_ID=github-group$/m);
+        assert.match(archive.env, /^TASKS_SEATALK_APP_SECRET=offline-app-secret$/m);
+        if (mode === "app") {
+          assert.match(archive.env, /^GITHUB_SEATALK_APP_ID=github-app$/m);
+          assert.match(archive.env, /^GITHUB_SEATALK_APP_SECRET=offline-github-app-secret$/m);
+          assert.doesNotMatch(archive.env, /^GITHUB_SEATALK_ACCESS_TOKEN=/m);
+        } else {
+          assert.match(archive.env, /^GITHUB_SEATALK_ACCESS_TOKEN=offline-github-token$/m);
+          assert.doesNotMatch(archive.env, /^GITHUB_SEATALK_APP_(ID|SECRET)=/m);
+        }
+      }
+    } finally { cleanup(context.root); }
+  }
 });
 
 test("feedback packaging validates the optional group and retains selected provider settings", { skip: !windows }, () => {

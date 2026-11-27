@@ -22,7 +22,8 @@ $keys = @(
   'TASKS_GOOGLE_SHEETS_WRITE_ENABLED', 'GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'GOOGLE_OAUTH_CLIENT_ID',
   'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'AUTH_ALLOWLIST_PATH',
   'AUTH_SESSION_SECRET', 'AUTH_SESSION_TTL_DAYS', 'AUTH_DISABLED',
-  'GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID', 'GITHUB_REPOS_PATH'
+  'GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID', 'GITHUB_REPOS_PATH',
+  'GITHUB_SEATALK_APP_ID', 'GITHUB_SEATALK_APP_SECRET', 'GITHUB_SEATALK_ACCESS_TOKEN'
 )
 $resolverPath = Join-Path $repoRoot 'src/env-names.js'
 $legacyKeys = (& node $resolverPath --legacy-names | ConvertFrom-Json)
@@ -80,6 +81,22 @@ if ($feedbackSelected) {
   if (-not $values['FEEDBACK_GOOGLE_SHEETS_RANGE']) { $values['FEEDBACK_GOOGLE_SHEETS_RANGE'] = 'A:I' }
   if (-not $values['FEEDBACK_EXTRACTOR']) { $values['FEEDBACK_EXTRACTOR'] = 'rules' }
   if ($values['FEEDBACK_EXTRACTOR'] -notin @('rules', 'chatflow', 'compass', 'auto')) { throw 'Unsupported FEEDBACK_EXTRACTOR.' }
+}
+$githubKeys = @('GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID', 'GITHUB_SEATALK_APP_ID', 'GITHUB_SEATALK_APP_SECRET', 'GITHUB_SEATALK_ACCESS_TOKEN')
+$githubSelected = @($githubKeys | Where-Object { -not [string]::IsNullOrWhiteSpace($values[$_]) }).Count -gt 0
+$githubSeaTalkMode = 'disabled'
+if ($githubSelected) {
+  foreach ($key in @('GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID')) {
+    if ([string]::IsNullOrWhiteSpace($values[$key])) { throw ('Missing optional GitHub group configuration: ' + $key) }
+  }
+  if (-not [string]::IsNullOrWhiteSpace($values['GITHUB_SEATALK_APP_ID']) -and -not [string]::IsNullOrWhiteSpace($values['GITHUB_SEATALK_APP_SECRET'])) {
+    $values.Remove('GITHUB_SEATALK_ACCESS_TOKEN')
+    $githubSeaTalkMode = 'app_credentials'
+  } elseif (-not [string]::IsNullOrWhiteSpace($values['GITHUB_SEATALK_ACCESS_TOKEN'])) {
+    $values.Remove('GITHUB_SEATALK_APP_ID')
+    $values.Remove('GITHUB_SEATALK_APP_SECRET')
+    $githubSeaTalkMode = 'preissued_token'
+  } else { throw 'Missing optional GitHub group configuration: GITHUB_SEATALK_APP_ID + GITHUB_SEATALK_APP_SECRET (or GITHUB_SEATALK_ACCESS_TOKEN)' }
 }
 $feedbackProvider = $values['FEEDBACK_EXTRACTOR']
 $chatflowReady = $values['CHATFLOW_API_URL'] -and $values['CHATFLOW_API_TOKEN']
@@ -177,6 +194,7 @@ try {
   requestedExtractor = $Extractor
   resolvedExtractor = $resolvedExtractor
   seaTalkMode = $seaTalkMode
+  githubSeaTalkMode = $githubSeaTalkMode
   sessionContinuity = $sessionContinuity
   omittedUnknownVariableNames = @($unknown | Sort-Object -Unique)
 } | ConvertTo-Json -Compress

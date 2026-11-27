@@ -230,16 +230,20 @@ Unfinished means all statuses except DONE and NOT DO; greeting/help requests sti
 
 ## Alert GitHub PR qua SeaTalk
 
-Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** hoặc **PR có commit mới** (push lên nhánh của PR), bot giao việc gửi card vào **một group SeaTalk cố định**.
+Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** hoặc **PR có commit mới** (push lên nhánh của PR), bot SeaTalk GitHub PR riêng gửi card vào **một group SeaTalk cố định**.
 
 1. Cấu hình trong `.env` (không commit giá trị thật):
 
    ```dotenv
+   GITHUB_SEATALK_APP_ID=app_id_bot_github
+   GITHUB_SEATALK_APP_SECRET=app_secret_bot_github
    GITHUB_WEBHOOK_SECRET=chuoi_ngau_nhien_dai
    GITHUB_ALERT_SEATALK_GROUP_ID=group_id_nhan_alert
    ```
 
-   Bot giao việc (app `TASKS_SEATALK_*`) phải đã được thêm vào group đó. Restart server sau khi đổi `.env`.
+   Tạo app SeaTalk riêng cho GitHub PR và thêm bot đó vào group nhận alert. Có thể dùng `GITHUB_SEATALK_ACCESS_TOKEN` thay cho cặp App ID/App Secret. Bot này chỉ gửi tin nên không cần SeaTalk signing secret hay callback riêng. Restart server sau khi đổi `.env`.
+
+   **Chuyển từ bản cũ:** GitHub PR không còn dùng app `TASKS_SEATALK_*`. Bắt buộc cấu hình credentials `GITHUB_SEATALK_*` riêng; thiếu chúng sẽ không gửi alert. Các bot Tasks/Feedback giữ nguyên cấu hình.
 2. Mở dashboard → tab **GitHub PR**. Owner nhập `owner/name` (hoặc URL GitHub) rồi bấm **Đăng ký**. Danh sách lưu ở `.data/github-repos.json` (đổi bằng `GITHUB_REPOS_PATH`). Bấm **Gửi alert thử** để kiểm tra group.
 3. Trên GitHub (cần quyền admin repo): **Settings → Webhooks → Add webhook**
    - Payload URL: `https://<domain>/webhook/github` (copy ở tab GitHub PR).

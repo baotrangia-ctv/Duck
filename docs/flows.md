@@ -381,7 +381,7 @@ language heuristics, not general grammatical analysis; new phrasings need regres
       -> pull_request opened / reopened / synchronize: PR_OPENED / PR_REOPENED / PR_UPDATED
          other actions and events: recorded as ignored
       -> alert ID sha1(repo|number|type|headSha) dedupe (last 2000)
-      -> HTTP 200 is sent first; then Tasks SeaTalkClient.sendGroupChat posts an
+      -> HTTP 200 is sent first; then the dedicated GitHub SeaTalkClient.sendGroupChat posts an
          interactive card to GITHUB_ALERT_SEATALK_GROUP_ID
       -> SSE github_event / github_event_update packets; the GitHub PR tab shows alert status
 
@@ -391,4 +391,6 @@ but no commit list; the card shows both short SHAs, the PR commit count and a co
 A failed or unconfigured send removes the alert and delivery IDs from the caches, so a manual
 "Redeliver" in GitHub's webhook settings retries it. Missing webhook deliveries (GitHub outage,
 server down) are not backfilled. Viewers see the tab read-only; owners register/remove repos and
-can send a sample alert to check the group. The Tasks bot app must be a member of the group.
+can send a sample alert to check the group. The dedicated GitHub bot app must be a member of the group. Its credentials are
+GITHUB_SEATALK_APP_ID + GITHUB_SEATALK_APP_SECRET, or GITHUB_SEATALK_ACCESS_TOKEN.
+There is no Tasks credential fallback and no inbound SeaTalk callback for this bot.

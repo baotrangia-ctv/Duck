@@ -105,7 +105,7 @@ function createGithubWatcher({
       alerts.delete(alert.id);
       updateEvent(record, {
         alertStatus: "not_configured",
-        alertError: !groupId ? "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." : "Chưa cấu hình SeaTalk app để gửi tin nhắn.",
+        alertError: !groupId ? "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." : "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR.",
       });
       return;
     }
@@ -202,7 +202,7 @@ function createGithubWatcher({
 
   async function sendTestAlert({ requestedBy = "" } = {}) {
     if (!groupId) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." };
-    if (!seatalk?.isConfigured?.()) return { ok: false, status: 400, error: "Chưa cấu hình SeaTalk app để gửi tin nhắn." };
+    if (!seatalk?.isConfigured?.()) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR." };
     try {
       await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage({
         type: "PR_OPENED", repo: "owner/repo", number: 1, title: `Tin nhắn thử từ dashboard${requestedBy ? ` (${requestedBy})` : ""}`,

@@ -203,11 +203,16 @@ const googleLogin = createGoogleLogin({
   allowlist: authAllowlist,
   sessionManager,
 });
-// GitHub PR alerts reuse the Tasks SeaTalk app and post into one fixed group.
+// GitHub PR alerts use a dedicated outbound-only SeaTalk app.
 const githubWatcher = createGithubWatcher({
   secret: process.env.GITHUB_WEBHOOK_SECRET || "",
   groupId: String(process.env.GITHUB_ALERT_SEATALK_GROUP_ID || "").trim(),
-  seatalk,
+  seatalk: new SeaTalkClient({
+    appId: process.env.GITHUB_SEATALK_APP_ID || "",
+    appSecret: process.env.GITHUB_SEATALK_APP_SECRET || "",
+    accessToken: process.env.GITHUB_SEATALK_ACCESS_TOKEN || "",
+    baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io",
+  }),
   registry: createGithubRepoRegistry({ path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json") }),
   broadcast: (packet) => broadcast(packet),
 });

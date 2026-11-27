@@ -29,6 +29,7 @@ compares fixture expectations for deadline, priority, and task.
 | test/google-sheets.test.js | Service-account status, Sheet access cache, and 403/404 error mapping |
 | test/allowlist.test.js | Missing/invalid files, mtime reloads, email normalization, and role precedence |
 | test/session.test.js | HMAC cookies, tampering/expiry, renewal threshold, flags, and secret persistence |
+| test/github-server.test.js | Isolated HTTP server with fake SeaTalk: dedicated GitHub app/token for test alerts and signed PR webhooks, and no Tasks credential fallback |
 | test/github-watch.test.js | GitHub HMAC, repo names, alerting actions, card text, delivery/alert dedupe, rejections, unregistered repos, unconfigured/failed sends and retry, registry persistence and route roles |
 | test/access-control.test.js | Public/viewer/owner route matrix, HTML redirects, unknown routes, loopback and same-origin policy |
 | test/google-login.test.js | Signed OAuth state, restart/expiry, cookie binding, error codes and safe logs, host redirect, login-page behavior, verified email, allowlist, and session issuance |
@@ -50,6 +51,10 @@ the actual HTTP handler, webhook, signature, normalization and state functions i
 clients and request/response objects. These tests do not read workspace credentials, open a TCP
 listener, or call external services. They cover authorization dispatch, bot isolation and feedback
 lifecycle, but not full startup, real socket/SSE lifecycle or deployed SeaTalk/Google behavior.
+GitHub HTTP tests additionally start an isolated child server and local fake SeaTalk API on
+loopback sockets, with fixture credentials only. They verify startup and dedicated GitHub
+app/token wiring through the test-alert and signed webhook routes, including no Tasks fallback.
+Real OAuth, SSE lifecycle and deployed integrations still need separate verification.
 Dashboard tests use DOM/EventSource/fetch fakes; browser layout remains a manual verification.
 Contacts tests fake documented responses and cannot verify deployed app permissions or Service
 Scope. Live diagnosis requires separate authorization.
@@ -79,7 +84,7 @@ Scope. Live diagnosis requires separate authorization.
 | Card callback values | confirmation-routing.js, seatalk.js, parser/card tests; preserve existing callback compatibility |
 | Authorization | confirmation-auth.js plus allowlist/session/access-control/login suites; inspect server call sites |
 | Sheet columns, row IDs, or service-account auth | google-sheets.js, google-service-account.js, integrations docs, and client tests; treat contract changes as breaking |
-| HTTP/SSE flow | server.js and public/app.js; use server-feedback.test.js VM route tests and dashboard-feedback.test.js; listener lifecycle remains untested |
+| HTTP/SSE flow | server.js and public/app.js; use server-feedback.test.js VM route tests and dashboard-feedback.test.js; github-server.test.js covers isolated startup/HTTP for GitHub; SSE lifecycle remains untested |
 | Google login | google-login.test.js covers signed state across instances, error codes and safe logs, account choice, host matching, and login-page messages; HTTP route wiring still needs a local smoke check |
 | Environment names/defaults | .env.example, server.js reads, integrations docs; treat runtime-changing changes as breaking |
 

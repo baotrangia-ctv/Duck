@@ -42,8 +42,11 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | Feedback | FEEDBACK_GOOGLE_SHEETS_SHEET_NAME | Sheet1 | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED | false | Optional group | Separate feedback app/Sheet; shared service account |
 | Feedback | FEEDBACK_EXTRACTOR | rules | Optional group | Separate feedback app/Sheet; shared service account |
+| GitHub | GITHUB_SEATALK_APP_ID | empty | With app secret, unless GitHub access token supplied | Dedicated outbound GitHub PR app; never falls back to Tasks |
+| GitHub | GITHUB_SEATALK_APP_SECRET | empty | With app ID, unless GitHub access token supplied | Requests the GitHub app access token |
+| GitHub | GITHUB_SEATALK_ACCESS_TOKEN | empty | Alternative GitHub credential | Pre-issued token for GitHub PR only |
 | GitHub | GITHUB_WEBHOOK_SECRET | empty | For PR alerts | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
-| GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the Tasks bot must be a member |
+| GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
 | GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
 
 ## Environment maintenance and deployment profiles
