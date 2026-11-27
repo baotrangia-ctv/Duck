@@ -237,17 +237,33 @@ function renderGithub() {
   $("#githubRepoEmpty").style.display = repos.length ? "none" : "grid";
   $("#githubRepoList").innerHTML = repos.map((entry) => {
     const seen = entry.lastDeliveryAt ? `Webhook gần nhất: ${formatDate(entry.lastDeliveryAt)}` : "Chưa nhận webhook từ repo này";
-    const added = entry.addedBy ? ` · thêm bởi ${entry.addedBy}` : "";
-    return `<li><div><span class="github-repo-name">${escapeHtml(entry.repo)}</span><span class="github-repo-meta">${escapeHtml(seen + added)}</span></div>${owner ? `<button class="ghost-button" type="button" data-repo="${escapeHtml(entry.repo)}">Gỡ</button>` : ""}</li>`;
+    const details = [];
+    if (github.webhookConfigured) details.push(seen);
+    if (entry.addedBy) details.push(`thêm bởi ${entry.addedBy}`);
+    if (entry.fromConfig) details.push("từ cấu hình");
+    if (github.pollingConfigured) {
+      details.push(`Lần poll gần nhất: ${entry.lastPollAt ? formatDate(entry.lastPollAt) : "chưa có"}`);
+      if (!entry.initialized) details.push("Đang tạo baseline");
+      if (entry.truncated) details.push("Danh sách PR đã rút gọn");
+      if (entry.lastError) details.push(entry.lastError);
+    }
+    return `<li><div><span class="github-repo-name">${escapeHtml(entry.repo)}</span><span class="github-repo-meta">${escapeHtml(details.join(" · "))}</span></div>${owner && !entry.fromConfig ? `<button class="ghost-button" type="button" data-repo="${escapeHtml(entry.repo)}">Gỡ</button>` : ""}</li>`;
   }).join("");
   const checks = [
-    [github.webhookConfigured, "GITHUB_WEBHOOK_SECRET đã cấu hình", "Thiếu GITHUB_WEBHOOK_SECRET: webhook đang bị từ chối."],
+    [github.webhookConfigured || github.pollingConfigured, `Chế độ: ${[github.webhookConfigured ? "webhook" : "", github.pollingConfigured ? "polling" : ""].filter(Boolean).join(" + ")}`, "Chưa bật chế độ: cần GITHUB_TOKEN hoặc GITHUB_WEBHOOK_SECRET."],
     [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Thiếu GITHUB_ALERT_SEATALK_GROUP_ID."],
     [github.seatalkConfigured, "Bot SeaTalk GitHub PR riêng đã cấu hình", "Thiếu cấu hình bot GitHub PR: GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN."],
   ];
+  $("#githubWebhookSetup").hidden = !github.webhookConfigured;
+  $("#githubWebhookAddress").hidden = !github.webhookConfigured;
+  $("#githubPollingSetup").hidden = Boolean(github.webhookConfigured);
+  const pollStatus = github.polling?.error || "";
+  const nextPoll = github.polling?.nextPollAt ? `Lần poll tiếp theo: ${formatDate(github.polling.nextPollAt)}` : "";
   $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")
+    + (nextPoll ? `<li>${escapeHtml(nextPoll)}</li>` : "")
+    + (pollStatus ? `<li data-ok="false">! ${escapeHtml(pollStatus)}</li>` : "")
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");
-  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError ? "✓" : "!";
+  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !pollStatus ? "✓" : "!";
   $("#githubEventEmpty").style.display = events.length ? "none" : "grid";
   $("#githubEventTable").style.display = events.length ? "table" : "none";
   $("#githubEventBody").innerHTML = events.map((item) => {
@@ -255,7 +271,7 @@ function renderGithub() {
     const pr = item.number ? `#${item.number}${item.title ? ` ${item.title}` : ""}` : "—";
     const prCell = url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(pr)}</a>` : escapeHtml(pr);
     const error = item.alertError ? `<span class="github-alert-error">${escapeHtml(item.alertError)}</span>` : "";
-    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(githubEventLabel(item))}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${error}</td></tr>`;
+    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(`${githubEventLabel(item)} · ${item.source === "poll" ? "polling" : "webhook"}`)}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${error}</td></tr>`;
   }).join("");
 }
 
@@ -438,7 +454,7 @@ $("#githubRepoForm").addEventListener("submit", async (event) => {
   try {
     const data = await sendGithubRequest("POST", "/api/github/repos", { repo });
     input.value = "";
-    setGithubMessage(`Đã đăng ký ${data.repo.repo}. Hãy thêm webhook trên GitHub cho repo này.`);
+    setGithubMessage(`Đã đăng ký ${data.repo.repo}. ${state.github?.pollingConfigured ? "Đợi lần poll đầu tạo baseline; chỉ thay đổi sau đó mới gửi alert." : "Hãy thêm webhook trên GitHub cho repo này."}`);
     await loadGithub();
   } catch (error) {
     setGithubMessage(error.message, true);

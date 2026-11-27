@@ -208,7 +208,7 @@
             <div class="tasks-empty" id="githubRepoEmpty">
               <span class="tasks-empty-icon">◇</span>
               <strong>Chưa có repo nào</strong>
-              <span>Owner đăng ký repo ở form trên, sau đó thêm webhook trên GitHub.</span>
+              <span>Owner đăng ký repo ở form trên và làm theo hướng dẫn cấu hình.</span>
             </div>
           </div>
 
@@ -233,24 +233,26 @@
           </div>
         </section>
 
-        <aside class="sidebar" aria-label="Cấu hình GitHub webhook">
+        <aside class="sidebar" aria-label="Cấu hình GitHub PR">
           <div class="side-card connection-card">
             <div class="card-heading">
               <div>
                 <p class="section-kicker">CONNECTION</p>
-                <h3>GitHub webhook</h3>
+                <h3>GitHub PR</h3>
               </div>
               <span class="shield-icon" id="githubStatusIcon" aria-hidden="true">↗</span>
             </div>
-            <label class="field-label" for="githubWebhookUrl">Payload URL</label>
-            <div class="copy-field">
-              <code id="githubWebhookUrl">http://localhost:3030/webhook/github</code>
-              <button id="githubCopyButton" type="button" aria-label="Sao chép Payload URL">⧉</button>
+            <div id="githubWebhookAddress">
+              <label class="field-label" for="githubWebhookUrl">Payload URL</label>
+              <div class="copy-field">
+                <code id="githubWebhookUrl">http://localhost:3030/webhook/github</code>
+                <button id="githubCopyButton" type="button" aria-label="Sao chép Payload URL">⧉</button>
+              </div>
             </div>
             <ul class="github-status-list" id="githubStatusList"></ul>
           </div>
 
-          <div class="side-card setup-card">
+          <div class="side-card setup-card" id="githubWebhookSetup" hidden>
             <p class="section-kicker">QUICK SETUP</p>
             <h3>Thêm webhook trên GitHub</h3>
             <ol class="setup-list">
@@ -260,6 +262,16 @@
               <li><span>04</span><div>Chọn <strong>Let me select individual events → Pull requests</strong>, lưu lại. GitHub gửi ping để kiểm tra.</div></li>
             </ol>
             <a class="docs-link" href="https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks" target="_blank" rel="noreferrer">Mở tài liệu GitHub <span>↗</span></a>
+          </div>
+          <div class="side-card setup-card" id="githubPollingSetup">
+            <p class="section-kicker">QUICK SETUP</p>
+            <h3>Theo dõi bằng polling</h3>
+            <ol class="setup-list">
+              <li><span>01</span><div>Tạo PAT GitHub, đặt <code>GITHUB_TOKEN</code> trên server.</div></li>
+              <li><span>02</span><div>Cấp quyền đọc Pull requests và Contents; với fine-grained PAT, chọn từng repo cần theo dõi.</div></li>
+              <li><span>03</span><div>Đăng ký repo bên trái hoặc đặt <code>GITHUB_WATCH_REPOS</code>.</div></li>
+              <li><span>04</span><div>Đợi lần poll đầu tạo baseline (không gửi alert cũ). Sau đó kiểm tra mỗi 120 giây mặc định.</div></li>
+            </ol>
           </div>
         </aside>
       </main>

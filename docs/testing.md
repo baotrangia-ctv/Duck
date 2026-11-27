@@ -30,6 +30,7 @@ compares fixture expectations for deadline, priority, and task.
 | test/allowlist.test.js | Missing/invalid files, mtime reloads, email normalization, and role precedence |
 | test/session.test.js | HMAC cookies, tampering/expiry, renewal threshold, flags, and secret persistence |
 | test/github-server.test.js | Isolated HTTP server with fake SeaTalk: dedicated GitHub app/token for test alerts and signed PR webhooks, and no Tasks credential fallback |
+| test/github-poller.test.js | Injected fetch/clock/timers: baseline, opens/updates/force pushes, close/reopen, ETag/pagination, retries/shared dedupe, rates/401, sequential scheduling, restart state, unreadable files, registration/seeds and token redaction |
 | test/github-watch.test.js | GitHub HMAC, repo names, alerting actions, card text, delivery/alert dedupe, rejections, unregistered repos, unconfigured/failed sends and retry, registry persistence and route roles |
 | test/access-control.test.js | Public/viewer/owner route matrix, HTML redirects, unknown routes, loopback and same-origin policy |
 | test/google-login.test.js | Signed OAuth state, restart/expiry, cookie binding, error codes and safe logs, host redirect, login-page behavior, verified email, allowlist, and session issuance |
@@ -130,3 +131,10 @@ runs the actual draft extraction, PIC-code resolution and confirmation-card func
 with rules-only extraction and fake delivery, verifying today's Vietnam deadline and
 sender PIC while unclear/help messages still produce menus. No TCP listener or live
 SeaTalk/Google/provider service is used.
+
+
+Polling tests never start real timers or call GitHub/SeaTalk. Temporary state lives outside the
+workspace and uses fake tokens only. Dashboard DOM fakes verify mode-aware checks, setup visibility,
+seed controls, poll times/errors and escaping. Packaging fixtures verify polling-only acceptance
+and missing detector/group/SeaTalk rejection. Real GitHub permissions/responses, Demo System outbound
+HTTPS and actual SeaTalk group delivery remain unverified by offline checks.

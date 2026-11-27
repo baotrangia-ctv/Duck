@@ -41,6 +41,37 @@ function setup({ role = "owner", hash = "#tasks", remembered = "tasks" } = {}) {
 
 const record = (bot, description) => ({ id: "same", bot, receivedAt: "2026-11-06T05:00:00Z", parsed: { kind: "message", title: description }, processing: { extraction: { status: bot === "tasks" ? "complete" : "extracted", description, taskContent: description, type: "BUG", name: "u@example.com", category: "UI/UX", createdAt: "11/06/2026" }, sheet: { status: "awaiting_confirmation" }, confirmation: { status: "sent" } } });
 
+test("GitHub mode-aware setup, seed controls and poll health escape text", async () => {
+  const s = setup(); await new Promise((resolve) => setImmediate(resolve));
+  for (const [webhookConfigured, pollingConfigured] of [[false, true], [true, false], [true, true], [false, false]]) {
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_status", github: {
+      webhookConfigured, pollingConfigured, groupConfigured: true, seatalkConfigured: true,
+      polling: { nextPollAt: "2026-11-27T01:00:00Z", error: "<b>Bị giới hạn GitHub API đến 08:00</b>" },
+      repos: [{ repo: "o/r", fromConfig: true, initialized: false, lastError: "<img src=x onerror=evil>" }],
+    } }) });
+    const status = s.node("#githubStatusList").innerHTML;
+    assert.equal(s.node("#githubWebhookSetup").hidden, !webhookConfigured);
+    assert.equal(s.node("#githubPollingSetup").hidden, webhookConfigured);
+    assert.equal(s.node("#githubWebhookAddress").hidden, !webhookConfigured);
+    assert.doesNotMatch(status, /Thiếu GITHUB_WEBHOOK_SECRET|<b>/);
+    assert.match(status, /&lt;b&gt;Bị giới hạn/);
+    assert.match(status, /Lần poll tiếp theo/);
+    assert.equal(/Chưa bật chế độ/.test(status), !webhookConfigured && !pollingConfigured);
+    const repos = s.node("#githubRepoList").innerHTML;
+    assert.match(repos, /từ cấu hình/);
+    assert.doesNotMatch(repos, /data-repo=|<img/);
+    if (pollingConfigured) {
+      assert.match(repos, /Đang tạo baseline/);
+      assert.match(repos, /&lt;img/);
+    }
+  }
+  s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_status", github: {
+    pollingConfigured: true, repos: [{ repo: "o/r", initialized: true, lastPollAt: "2026-11-27T01:00:00Z", truncated: true }],
+  } }) });
+  assert.match(s.node("#githubRepoList").innerHTML, /Lần poll gần nhất/);
+  assert.match(s.node("#githubRepoList").innerHTML, /rút gọn/);
+});
+
 test("feedback duplicate note appears in the dashboard feed and table only for feedback", async () => {
   const s = setup(); await new Promise((resolve) => setImmediate(resolve));
   const item = record("feedback", "Duplicate");

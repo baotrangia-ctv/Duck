@@ -360,12 +360,30 @@ Explicit labels, email assignees and person mentions (including offset zero) win
 Vague `tôi cần giúp đỡ` still shows the three-option menu. These are deterministic
 language heuristics, not general grammatical analysis; new phrasings need regression coverage.
 
-## GitHub PR alerts depend on webhooks and a local repo file
+## GitHub PR alerts: webhook and polling limitations
 
-Each registered repo still needs a webhook added by a GitHub repo admin; registration alone does
-not subscribe. The webhook secret must equal GITHUB_WEBHOOK_SECRET and the content type must be
-application/json (form-encoded deliveries get 415). Registered repos live in
-`.data/github-repos.json`, which is not committed and is not packaged by the Demo System ZIP: a
-fresh deploy starts with an empty list unless that file is restored. The event table and dedupe
-caches are in memory, so a restart clears history and a later GitHub redelivery of an old event
-can alert again. Deliveries missed while the server is down are not backfilled.
+Webhook mode still needs a repo-admin-installed application/json webhook with the matching secret.
+If an upstream gateway rejects inbound GitHub requests (for example APISIX returning HTML 403),
+Node cannot fix that request. Polling uses outbound HTTPS to api.github.com (or the configured
+Enterprise API) and needs outbound access verified separately on Demo System.
+
+Polling latency is normally up to the interval plus cycle duration; a PR opened and closed
+between polls can be missed. Initial baseline sends no old PR alerts. Loss of the state file,
+including a fresh ZIP without restored .data, creates another silent baseline. Keep state on
+durable storage to preserve cursors. An unreadable file blocks polling until fixed. Configured
+seeds retain repo registration after a fresh ZIP; file-only registrations need restore.
+
+GitHub rate limits include other uses of the same token. Start around 30 repos at 120 seconds;
+the 200-repo registration cap is not a throughput promise. Three pages cap the listing at 300 PRs;
+truncated listings retain unseen cached heads. Pagination plus ETags can delay observing changes
+that only affect later pages until page one's ETag changes. Compare cards show a bounded sample
+of commits; force-push compare 404 falls back to at most 100 PR commits and marks truncation.
+
+Fine-grained PATs must list every repo explicitly and may need organization approval. Use read
+Pull requests and Contents permissions. Expiry/revocation produces a dashboard 401 error and stops
+polling until restart; rotate GITHUB_TOKEN privately and restart. Tokens never belong in logs,
+API status or error messages. Polling and webhook modes may coexist and share a bounded in-process
+alert-ID cache. A reopened PR has PR_REOPENED in webhook mode versus PR_OPENED after poll removal,
+so those distinct event types can each alert. History/dedupe reset on restart; delivery before a
+crash preceding state persistence can be repeated. Missing webhook deliveries are not backfilled
+by webhook mode itself. Polling only observes heads present in its next successful open listing.

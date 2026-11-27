@@ -146,7 +146,7 @@ test("minimal environment example uses only supported variables and includes the
   const example = readFileSync(".env.example", "utf8");
   const names = [...example.matchAll(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)=/gm)].map((match) => match[1]);
   assert.ok(names.every((name) => runtimeKeys.includes(name)));
-  assert.deepEqual(names.sort(), ["TASKS_SEATALK_APP_ID", "TASKS_SEATALK_APP_SECRET", "TASKS_SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID", "TASKS_GOOGLE_SHEETS_SHEET_NAME", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE", "GITHUB_WEBHOOK_SECRET", "GITHUB_ALERT_SEATALK_GROUP_ID", "GITHUB_SEATALK_APP_ID", "GITHUB_SEATALK_APP_SECRET", "GITHUB_SEATALK_ACCESS_TOKEN"].sort());
+  assert.deepEqual(names.sort(), ["TASKS_SEATALK_APP_ID", "TASKS_SEATALK_APP_SECRET", "TASKS_SEATALK_SIGNING_SECRET", "TASK_EXTRACTOR", "TASKS_GOOGLE_SHEETS_SPREADSHEET_ID", "TASKS_GOOGLE_SHEETS_SHEET_NAME", "TASKS_GOOGLE_SHEETS_WRITE_ENABLED", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_URI", "FEEDBACK_SEATALK_APP_ID", "FEEDBACK_SEATALK_APP_SECRET", "FEEDBACK_SEATALK_SIGNING_SECRET", "FEEDBACK_GOOGLE_SHEETS_SPREADSHEET_ID", "FEEDBACK_GOOGLE_SHEETS_SHEET_NAME", "FEEDBACK_GOOGLE_SHEETS_WRITE_ENABLED", "FEEDBACK_EXTRACTOR", "FEEDBACK_SEATALK_ACCESS_TOKEN", "FEEDBACK_GOOGLE_SHEETS_RANGE", "GITHUB_WEBHOOK_SECRET", "GITHUB_ALERT_SEATALK_GROUP_ID", "GITHUB_SEATALK_APP_ID", "GITHUB_SEATALK_APP_SECRET", "GITHUB_SEATALK_ACCESS_TOKEN", "GITHUB_TOKEN", "GITHUB_POLL_INTERVAL_SECONDS", "GITHUB_POLL_STATE_PATH", "GITHUB_API_BASE_URL", "GITHUB_WATCH_REPOS"].sort());
   assert.match(example, /^TASK_EXTRACTOR=rules$/m);
   const inventorySection = readFileSync("docs/integrations-and-config.md", "utf8").split("## Environment maintenance")[0];
   const inventory = [...inventorySection.matchAll(/^\| [^|]+ \| ([A-Z_][A-Z0-9_]*) \|/gm)].map((match) => match[1]);
@@ -154,7 +154,7 @@ test("minimal environment example uses only supported variables and includes the
 });
 
 test("GitHub packaging includes only its dedicated credentials and rejects incomplete integration groups", { skip: !windows }, () => {
-  for (const mode of ["app", "token", "missing-credentials", "missing-secret", "missing-group"]) {
+  for (const mode of ["app", "token", "poll", "missing-credentials", "missing-secret", "missing-group", "missing-poll-group", "missing-poll-credentials"]) {
     const context = fixture();
     try {
       const path = join(context.root, ".env");
@@ -165,17 +165,21 @@ test("GitHub packaging includes only its dedicated credentials and rejects incom
         GITHUB_SEATALK_APP_SECRET: "offline-github-app-secret",
         GITHUB_SEATALK_ACCESS_TOKEN: "offline-github-token",
       };
+      if (mode.includes("poll")) {
+        delete github.GITHUB_WEBHOOK_SECRET;
+        github.GITHUB_TOKEN = "offline-github-pat";
+      }
       if (mode === "token") delete github.GITHUB_SEATALK_APP_SECRET;
-      if (mode === "missing-credentials") {
+      if (mode === "missing-credentials" || mode === "missing-poll-credentials") {
         delete github.GITHUB_SEATALK_APP_SECRET;
         delete github.GITHUB_SEATALK_ACCESS_TOKEN;
       }
       if (mode === "missing-secret") delete github.GITHUB_WEBHOOK_SECRET;
-      if (mode === "missing-group") delete github.GITHUB_ALERT_SEATALK_GROUP_ID;
+      if (mode === "missing-group" || mode === "missing-poll-group") delete github.GITHUB_ALERT_SEATALK_GROUP_ID;
       const original = readFileSync(path, "utf8") + Object.entries(github).map(([key, value]) => `${key}=${value}\n`).join("");
       writeFileSync(path, original);
       const result = build(context);
-      assert.doesNotMatch(result.stdout + result.stderr, /offline-github-(?:webhook-secret|app-secret|token)/);
+      assert.doesNotMatch(result.stdout + result.stderr, /offline-github-(?:webhook-secret|app-secret|token|pat)/);
       assert.equal(readFileSync(path, "utf8"), original);
       if (mode.startsWith("missing-")) {
         assert.notEqual(result.status, 0);
@@ -183,12 +187,15 @@ test("GitHub packaging includes only its dedicated credentials and rejects incom
         assert.equal(existsSync(context.zip), false);
       } else {
         assert.equal(result.status, 0, result.stderr);
-        assert.equal(JSON.parse(result.stdout).githubSeaTalkMode, mode === "app" ? "app_credentials" : "preissued_token");
+        assert.equal(JSON.parse(result.stdout).githubSeaTalkMode, ["app", "poll"].includes(mode) ? "app_credentials" : "preissued_token");
         const archive = inspect(context.zip);
-        assert.match(archive.env, /^GITHUB_WEBHOOK_SECRET=offline-github-webhook-secret$/m);
+        if (mode === "poll") {
+          assert.match(archive.env, /^GITHUB_TOKEN=offline-github-pat$/m);
+          assert.doesNotMatch(archive.env, /^GITHUB_WEBHOOK_SECRET=/m);
+        } else assert.match(archive.env, /^GITHUB_WEBHOOK_SECRET=offline-github-webhook-secret$/m);
         assert.match(archive.env, /^GITHUB_ALERT_SEATALK_GROUP_ID=github-group$/m);
         assert.match(archive.env, /^TASKS_SEATALK_APP_SECRET=offline-app-secret$/m);
-        if (mode === "app") {
+        if (["app", "poll"].includes(mode)) {
           assert.match(archive.env, /^GITHUB_SEATALK_APP_ID=github-app$/m);
           assert.match(archive.env, /^GITHUB_SEATALK_APP_SECRET=offline-github-app-secret$/m);
           assert.doesNotMatch(archive.env, /^GITHUB_SEATALK_ACCESS_TOKEN=/m);

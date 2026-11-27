@@ -5,7 +5,7 @@ import { normalizeRepoName, repoKey } from "./github-webhook.js";
 const MAX_REPOS = 200;
 
 // Registered repositories persist in one small JSON file written atomically.
-function createGithubRepoRegistry({ path, now = () => new Date() } = {}) {
+function createGithubRepoRegistry({ path, seeds = "", now = () => new Date() } = {}) {
   const repos = new Map();
   let loadError = "";
 
@@ -22,11 +22,19 @@ function createGithubRepoRegistry({ path, now = () => new Date() } = {}) {
     }
   }
 
+  const seedKeys = new Set();
+  for (const value of String(seeds).split(",")) {
+    const repo = normalizeRepoName(value);
+    if (!repo) continue;
+    seedKeys.add(repoKey(repo));
+    repos.set(repoKey(repo), { ...(repos.get(repoKey(repo)) || { repo, addedBy: "", addedAt: "" }), fromConfig: true });
+  }
+
   function persist() {
     if (!path) return;
     mkdirSync(dirname(path), { recursive: true });
     const temp = `${path}.${process.pid}.tmp`;
-    writeFileSync(temp, `${JSON.stringify({ version: 1, repos: list() }, null, 2)}\n`, "utf8");
+    writeFileSync(temp, `${JSON.stringify({ version: 1, repos: list().filter((entry) => !entry.fromConfig) }, null, 2)}\n`, "utf8");
     renameSync(temp, path);
   }
 
@@ -58,6 +66,7 @@ function createGithubRepoRegistry({ path, now = () => new Date() } = {}) {
   function remove(value) {
     if (loadError) return { ok: false, status: 500, error: loadError };
     const repo = normalizeRepoName(value);
+    if (seedKeys.has(repoKey(repo))) return { ok: false, status: 400, error: "Repo từ cấu hình GITHUB_WATCH_REPOS không thể gỡ trên dashboard." };
     const entry = repo ? repos.get(repoKey(repo)) : null;
     if (!entry) return { ok: false, status: 404, error: "Repo chưa được đăng ký." };
     repos.delete(repoKey(repo));

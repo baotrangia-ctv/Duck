@@ -45,9 +45,14 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | GitHub | GITHUB_SEATALK_APP_ID | empty | With app secret, unless GitHub access token supplied | Dedicated outbound GitHub PR app; never falls back to Tasks |
 | GitHub | GITHUB_SEATALK_APP_SECRET | empty | With app ID, unless GitHub access token supplied | Requests the GitHub app access token |
 | GitHub | GITHUB_SEATALK_ACCESS_TOKEN | empty | Alternative GitHub credential | Pre-issued token for GitHub PR only |
-| GitHub | GITHUB_WEBHOOK_SECRET | empty | For PR alerts | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
+| GitHub | GITHUB_WEBHOOK_SECRET | empty | For webhook mode | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
 | GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
 | GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
+| GitHub | GITHUB_TOKEN | empty | For polling mode | GitHub PAT; enables outbound polling independently of webhook mode; never exposed through status/events |
+| GitHub | GITHUB_POLL_INTERVAL_SECONDS | 120 | No | Clamped to 60–3600 seconds; first cycle after about 10 seconds |
+| GitHub | GITHUB_POLL_STATE_PATH | .data/github-poll-state.json | No | Atomic per-repo baseline, ETag, PR heads and poll health; preserve across deploys |
+| GitHub | GITHUB_API_BASE_URL | https://api.github.com | No | REST API base, including Enterprise prefix such as https://host/api/v3; pagination stays within this prefix |
+| GitHub | GITHUB_WATCH_REPOS | empty | No | Comma-separated owner/name seeds merged with registry; dashboard cannot remove them |
 
 ## Environment maintenance and deployment profiles
 
@@ -100,7 +105,7 @@ no CORS headers.
 | POST | /webhook/seatalk | Callback alias | Public; optional Signature header check |
 | POST | /webhook/github | GitHub pull_request/ping webhook; alerts the SeaTalk group | Public; required X-Hub-Signature-256 |
 | GET | /api/github | GitHub alert configuration, registered repos and recent events | Owner or viewer session |
-| POST, DELETE | /api/github/repos | Register or remove a repo; JSON body `{ "repo": "owner/name" }` | Owner session; same-origin |
+| POST, DELETE | /api/github/repos | Register/remove a repo; polling checks access and saves canonical full_name; seeds reject DELETE with 400; JSON body `{ "repo": "owner/name" }` | Owner session; same-origin |
 | POST | /api/github/test-alert | Send a sample PR alert to the configured group | Owner session; same-origin |
 | GET | /healthz | Liveness response | Public |
 | GET | /auth/login | Redirect to configured callback origin if Host differs, then start Google sign-in | Public |
@@ -394,3 +399,22 @@ strict MM/DD/YYYY precedence remain unchanged. The default Vietnam reference dat
 per extraction, so long-lived processes cross midnight correctly; explicitly pinned evaluation
 dates stay fixed. Provider prompts include current month/quarter/year ends. No reminder or
 Sheet date contract changes are needed. Restart after editing policy files loaded at import.
+
+
+## GitHub mode configuration
+
+Webhook mode needs GITHUB_WEBHOOK_SECRET; polling needs GITHUB_TOKEN. Both can operate together.
+Every selected GitHub configuration in the ZIP packager requires the fixed group and dedicated
+SeaTalk app ID/secret (or SeaTalk access token), plus either detector credential. A webhook secret
+is optional for polling-only deployment. Never reuse a Tasks credential as an implicit fallback.
+
+Use a fine-grained PAT with read access to Pull requests and Contents, selecting every watched
+repository explicitly; organization approval may also be required. Classic PATs need appropriate
+repository access (including repo scope for private repositories). Rotate/replace the token privately
+and restart after expiry or a 401. GITHUB_TOKEN is distinct from GITHUB_SEATALK_ACCESS_TOKEN.
+The POST registration check returns a Vietnamese 400 for inaccessible repos or invalid tokens;
+webhook-only registration stays local. GET /api/github and SSE include mode/poll health, never PATs.
+
+Keep roughly 30 repositories at the default 120 seconds for comfortable API usage. The dashboard
+registration cap remains 200 including configured seeds; compare calls and pagination consume extra
+requests. Seeds survive a ZIP with empty .data; restore the poll state too to retain cursors.

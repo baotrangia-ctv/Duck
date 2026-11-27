@@ -22,6 +22,7 @@ $keys = @(
   'TASKS_GOOGLE_SHEETS_WRITE_ENABLED', 'GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'GOOGLE_OAUTH_CLIENT_ID',
   'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'AUTH_ALLOWLIST_PATH',
   'AUTH_SESSION_SECRET', 'AUTH_SESSION_TTL_DAYS', 'AUTH_DISABLED',
+  'GITHUB_TOKEN', 'GITHUB_POLL_INTERVAL_SECONDS', 'GITHUB_POLL_STATE_PATH', 'GITHUB_API_BASE_URL', 'GITHUB_WATCH_REPOS',
   'GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID', 'GITHUB_REPOS_PATH',
   'GITHUB_SEATALK_APP_ID', 'GITHUB_SEATALK_APP_SECRET', 'GITHUB_SEATALK_ACCESS_TOKEN'
 )
@@ -82,11 +83,12 @@ if ($feedbackSelected) {
   if (-not $values['FEEDBACK_EXTRACTOR']) { $values['FEEDBACK_EXTRACTOR'] = 'rules' }
   if ($values['FEEDBACK_EXTRACTOR'] -notin @('rules', 'chatflow', 'compass', 'auto')) { throw 'Unsupported FEEDBACK_EXTRACTOR.' }
 }
-$githubKeys = @('GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID', 'GITHUB_SEATALK_APP_ID', 'GITHUB_SEATALK_APP_SECRET', 'GITHUB_SEATALK_ACCESS_TOKEN')
+$githubKeys = @($keys | Where-Object { $_ -like 'GITHUB_*' })
 $githubSelected = @($githubKeys | Where-Object { -not [string]::IsNullOrWhiteSpace($values[$_]) }).Count -gt 0
 $githubSeaTalkMode = 'disabled'
 if ($githubSelected) {
-  foreach ($key in @('GITHUB_WEBHOOK_SECRET', 'GITHUB_ALERT_SEATALK_GROUP_ID')) {
+  if ([string]::IsNullOrWhiteSpace($values['GITHUB_WEBHOOK_SECRET']) -and [string]::IsNullOrWhiteSpace($values['GITHUB_TOKEN'])) { throw 'Missing optional GitHub group configuration: GITHUB_WEBHOOK_SECRET or GITHUB_TOKEN' }
+  foreach ($key in @('GITHUB_ALERT_SEATALK_GROUP_ID')) {
     if ([string]::IsNullOrWhiteSpace($values[$key])) { throw ('Missing optional GitHub group configuration: ' + $key) }
   }
   if (-not [string]::IsNullOrWhiteSpace($values['GITHUB_SEATALK_APP_ID']) -and -not [string]::IsNullOrWhiteSpace($values['GITHUB_SEATALK_APP_SECRET'])) {

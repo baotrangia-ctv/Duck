@@ -385,8 +385,7 @@ language heuristics, not general grammatical analysis; new phrasings need regres
          interactive card to GITHUB_ALERT_SEATALK_GROUP_ID
       -> SSE github_event / github_event_update packets; the GitHub PR tab shows alert status
 
-The webhook payload is the source of truth (PRWatcher handoff option A), so
-no GitHub token, polling or `gh` CLI is involved. `synchronize` payloads carry `before`/`after`
+Webhook mode uses the webhook payload directly and needs no GitHub API token. `synchronize` payloads carry `before`/`after`
 but no commit list; the card shows both short SHAs, the PR commit count and a compare link.
 A failed or unconfigured send removes the alert and delivery IDs from the caches, so a manual
 "Redeliver" in GitHub's webhook settings retries it. Missing webhook deliveries (GitHub outage,
@@ -394,3 +393,39 @@ server down) are not backfilled. Viewers see the tab read-only; owners register/
 can send a sample alert to check the group. The dedicated GitHub bot app must be a member of the group. Its credentials are
 GITHUB_SEATALK_APP_ID + GITHUB_SEATALK_APP_SECRET, or GITHUB_SEATALK_ACCESS_TOKEN.
 There is no Tasks credential fallback and no inbound SeaTalk callback for this bot.
+
+
+### Outbound polling
+
+GITHUB_TOKEN independently enables src/github-poller.js. Server startup reports webhook, polling,
+both, or disabled. Owner registration first GETs /repos/owner/name and stores the canonical
+full_name. GITHUB_WATCH_REPOS seeds merge with file registrations and cannot be deleted through
+the dashboard. All alerts still use the dedicated GitHub bot and fixed SeaTalk group.
+
+After about 10 seconds the injected scheduler runs a cycle; later cycles wait the clamped 60–3600
+second interval (default 120). Repositories run sequentially. An overlapping cycle
+returns immediately; one repo failure leaves the others eligible. SIGINT stops future scheduling.
+Each request uses a 15-second timeout. Open PR listing reads at most three pages of 100, follows
+same-API Link next URLs, and conditionally GETs page one with its ETag. A 304 skips further work.
+A fourth page marks the repo truncated; unseen cached PRs are retained until a complete listing.
+
+A repo's first successful listing is a silent baseline, including drafts. Later unseen numbers
+produce PR_OPENED; changed heads produce PR_UPDATED with beforeSha. Closed/merged numbers disappear
+from a complete listing and are deleted; reopening can therefore produce PR_OPENED again. Removing
+and registering a repo again clears its old baseline. Compare old...new supplies commits: ahead is
+a normal push; diverged, behind or missing old SHA marks a force push. For compare 404 the poller
+reads up to 100 PR commits as fallback. It retains at most the last 20 fetched commits, marks
+truncation, and prints at most five short SHA/message/author lines plus the remaining count.
+
+Both detectors use the watcher's queueAlert path, shared in-flight delivery and bounded alert-ID
+cache. Events include source webhook or poll and use the same SSE/event history. Polling advances
+a PR head only after send success or successful dedupe. Failed/unconfigured sends keep the old
+head and clear the ETag, allowing retry even if GitHub's list has not changed. State persists
+atomically after each repo, so a crash after delivery but before persistence may send again after
+restart: delivery is at least once. Dedupe history is process-local, not a durable delivery ledger.
+
+401 stops polling until restart. A rate-limited 403/429 with remaining zero or Retry-After pauses
+all repos until the later reset/retry deadline plus five seconds. Other access/network/5xx/timeout
+errors remain per repo and retry on the next cycle. An unreadable or malformed state file blocks
+polling and is never overwritten; repair or deliberately restore it to resume. The dashboard shows
+mode health, baseline status, last poll/error, truncation, next cycle and API pause.

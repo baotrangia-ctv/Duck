@@ -34,6 +34,15 @@ function buildGithubPrAlertMessage(alert) {
     lines.push(`**Head commit:** ${shortSha(alert.headSha)}`);
   }
   if (alert.commits !== null && alert.commits !== undefined) lines.push(`**Tổng số commit:** ${alert.commits}`);
+  if (alert.forcePush) lines.push("**Force push:** Có");
+  if (alert.commitDetails) {
+    for (const commit of alert.commitDetails.slice(0, 5)) {
+      lines.push(`${shortSha(commit.sha)} ${value(commit.message).slice(0, 100)} · ${value(commit.author)}`);
+    }
+    const extra = (alert.commitTotal || alert.commitDetails.length) - Math.min(5, alert.commitDetails.length);
+    if (extra > 0) lines.push(`… và ${extra} commit khác`);
+    if (alert.truncated) lines.push("Danh sách commit đã rút gọn.");
+  }
   lines.push(`**Link:** ${value(alert.url)}`);
   if (alert.type === "PR_UPDATED" && alert.beforeSha && alert.headSha) {
     lines.push(`**So sánh:** https://github.com/${alert.repo}/compare/${alert.beforeSha}...${alert.headSha}`);
@@ -68,15 +77,19 @@ function createGithubWatcher({
   const deliveries = createRecentSet(1000);
   const alerts = createRecentSet(2000);
   const lastDelivery = new Map();
+  const pending = new Map();
+  let poller;
   let sequence = 0;
 
   function status() {
     return {
       webhookConfigured: Boolean(secret),
+      pollingConfigured: Boolean(poller?.enabled),
+      polling: poller?.enabled ? poller.status() : null,
       groupConfigured: Boolean(groupId),
       seatalkConfigured: Boolean(seatalk?.isConfigured?.()),
       registryError: registry.loadError || "",
-      repos: registry.list().map((entry) => ({ ...entry, lastDeliveryAt: lastDelivery.get(repoKey(entry.repo)) || null })),
+      repos: registry.list().map((entry) => ({ ...entry, ...poller?.repoStatus(entry.repo), lastDeliveryAt: lastDelivery.get(repoKey(entry.repo)) || null })),
     };
   }
 
@@ -107,19 +120,45 @@ function createGithubWatcher({
         alertStatus: "not_configured",
         alertError: !groupId ? "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." : "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR.",
       });
-      return;
+      return false;
     }
     updateEvent(record, { alertStatus: "sending", alertError: "" });
     try {
       const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert));
       updateEvent(record, { alertStatus: "sent", alertMessageId: result?.message_id || null });
+      return true;
     } catch (error) {
       // Allow a manual GitHub redelivery to retry a failed alert.
       alerts.delete(alert.id);
       deliveries.delete(record.deliveryId);
-      updateEvent(record, { alertStatus: "failed", alertError: error.message });
-      log.error?.("GitHub PR alert failed:", error.message);
+      updateEvent(record, { alertStatus: "failed", alertError: "Gửi alert SeaTalk thất bại." });
+      log.error?.("GitHub PR alert failed.");
+      return false;
     }
+  }
+
+  function queueAlert(record, alert) {
+    const existing = pending.get(alert.id);
+    if (existing) return existing.then((sent) => sent ? duplicate(record) : queueAlert(record, alert));
+    if (alerts.has(alert.id)) return Promise.resolve(duplicate(record));
+    alerts.add(alert.id);
+    const done = deliverAlert(record, alert).finally(() => pending.delete(alert.id));
+    pending.set(alert.id, done);
+    return done;
+  }
+
+  function duplicate(record) {
+    updateEvent(record, { alertStatus: "duplicate" });
+    return true;
+  }
+
+  async function recordAlert(alert, source = "poll") {
+    const record = addEvent({
+      ...alert, id: `gh-${now().getTime()}-${++sequence}`, receivedAt: now().toISOString(),
+      source, event: "pull_request", action: alert.type === "PR_UPDATED" ? "synchronize" : "opened",
+      status: "accepted", reason: null, alertType: alert.type, alertStatus: "queued", alertError: "",
+    });
+    return queueAlert(record, alert);
   }
 
   // Returns the HTTP reply at once; `done` settles after the SeaTalk alert finishes.
@@ -158,6 +197,7 @@ function createGithubWatcher({
       id: `gh-${Date.now()}-${++sequence}`,
       receivedAt,
       deliveryId,
+      source: "webhook",
       ...result.meta,
       status: result.status,
       reason: result.reason,
@@ -176,18 +216,25 @@ function createGithubWatcher({
     }
     addEvent(record);
     if (!result.alert) return reply(httpStatus, { ok: true, status: result.status, reason: result.reason });
-    if (alerts.has(result.alert.id)) {
+    if (alerts.has(result.alert.id) && !pending.has(result.alert.id)) {
       updateEvent(record, { alertStatus: "duplicate" });
       return reply(200, { ok: true, status: "accepted", alert: "duplicate" });
     }
-    alerts.add(result.alert.id);
-    const done = deliverAlert(record, result.alert);
+    const done = queueAlert(record, result.alert);
     return reply(200, { ok: true, status: "accepted", alert: result.alert.type }, { done });
   }
 
-  function addRepo(repo, options) {
+  async function addRepo(repo, options) {
+    if (poller?.enabled) {
+      const checked = await poller.checkRepo(repo);
+      if (!checked.ok) return checked;
+      repo = checked.repo;
+    }
     const result = registry.add(repo, options);
-    if (result.ok) publishRepos();
+    if (result.ok) {
+      poller?.resetRepo(result.repo.repo);
+      publishRepos();
+    }
     return result;
   }
 
@@ -195,6 +242,7 @@ function createGithubWatcher({
     const result = registry.remove(repo);
     if (result.ok) {
       lastDelivery.delete(repoKey(result.repo.repo));
+      poller?.resetRepo(result.repo.repo);
       publishRepos();
     }
     return result;
@@ -210,11 +258,12 @@ function createGithubWatcher({
       }));
       return { ok: true };
     } catch (error) {
-      return { ok: false, status: 502, error: `Gửi alert thử thất bại: ${error.message}` };
+      return { ok: false, status: 502, error: "Gửi alert thử thất bại." };
     }
   }
 
-  return { addRepo, handleDelivery, removeRepo, sendTestAlert, snapshot, status };
+  return { addRepo, handleDelivery, recordAlert, removeRepo, sendTestAlert, snapshot, status,
+    attachPoller(value) { poller = value; }, publishRepos };
 }
 
 export { buildGithubPrAlertMessage, createGithubWatcher };

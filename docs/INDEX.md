@@ -53,7 +53,8 @@
 | [../src/google-login.js](../src/google-login.js) | State-bound Google login and verified-email allowlisting | createGoogleLogin | Changing login flow |
 | [../src/github-webhook.js](../src/github-webhook.js) | GitHub signature check, repo-name normalization, pull_request classification | verifyGithubSignature, classifyGithubDelivery, normalizeRepoName | Changing which GitHub events alert |
 | [../src/github-repos.js](../src/github-repos.js) | Persisted registered-repo list | createGithubRepoRegistry | Changing repo registration storage |
-| [../src/github-watch.js](../src/github-watch.js) | Webhook handling, event history, SeaTalk group alert card | createGithubWatcher, buildGithubPrAlertMessage | Changing GitHub PR alert behavior |
+| [../src/github-poller.js](../src/github-poller.js) | Outbound polling, baseline/cursors, rate limits and timer | createGithubPoller | Changing polling detection or persistence |
+| [../src/github-watch.js](../src/github-watch.js) | Webhook handling, shared delivery/dedupe, event history and SeaTalk card | createGithubWatcher, buildGithubPrAlertMessage | Changing GitHub PR alert behavior |
 | [../src/access-control.js](../src/access-control.js) | Route-role policy and request-origin checks | authorizeRequest | Changing access policy |
 | [../src/thread-sessions.js](../src/thread-sessions.js) | Thread tasks and clarification routing | createThreadSession, resolveTaskRoute, reopenTaskForConfirmation | Changing thread task behavior |
 | [../src/confirmation-auth.js](../src/confirmation-auth.js) | Creator, PIC, and clicker authorization | isConfirmationClickAuthorized, isTaskMessageUpdateAuthorized | Changing permissions |

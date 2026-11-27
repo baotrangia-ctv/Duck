@@ -44,6 +44,7 @@ import { handleTaskDone } from "./src/task-done.js";
 import { isBotAddressed } from "./src/message-mentions.js";
 import { createNoPicFlow } from "./src/no-pic-flow.js";
 import { createGithubRepoRegistry } from "./src/github-repos.js";
+import { createGithubPoller } from "./src/github-poller.js";
 import { createGithubWatcher } from "./src/github-watch.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
 import { parseConfirmationButtonValue } from "./src/confirmation-routing.js";
@@ -204,6 +205,10 @@ const googleLogin = createGoogleLogin({
   sessionManager,
 });
 // GitHub PR alerts use a dedicated outbound-only SeaTalk app.
+const githubRegistry = createGithubRepoRegistry({
+  path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json"),
+  seeds: process.env.GITHUB_WATCH_REPOS || "",
+});
 const githubWatcher = createGithubWatcher({
   secret: process.env.GITHUB_WEBHOOK_SECRET || "",
   groupId: String(process.env.GITHUB_ALERT_SEATALK_GROUP_ID || "").trim(),
@@ -213,10 +218,20 @@ const githubWatcher = createGithubWatcher({
     accessToken: process.env.GITHUB_SEATALK_ACCESS_TOKEN || "",
     baseUrl: process.env.SEATALK_API_BASE_URL || "https://openapi.seatalk.io",
   }),
-  registry: createGithubRepoRegistry({ path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json") }),
+  registry: githubRegistry,
   broadcast: (packet) => broadcast(packet),
 });
-if (!process.env.GITHUB_WEBHOOK_SECRET) console.info("GitHub PR alerts: disabled (GITHUB_WEBHOOK_SECRET is empty).");
+const githubPoller = createGithubPoller({
+  token: process.env.GITHUB_TOKEN || "",
+  intervalSeconds: process.env.GITHUB_POLL_INTERVAL_SECONDS || 120,
+  path: resolve(root, process.env.GITHUB_POLL_STATE_PATH || ".data/github-poll-state.json"),
+  apiBaseUrl: process.env.GITHUB_API_BASE_URL || "https://api.github.com",
+  registry: githubRegistry,
+  watcher: githubWatcher,
+});
+githubWatcher.attachPoller(githubPoller);
+const githubModes = [process.env.GITHUB_WEBHOOK_SECRET ? "webhook" : "", githubPoller.enabled ? "polling" : ""].filter(Boolean);
+console.info(`GitHub PR alerts: ${githubModes.join(" + ") || "disabled"}`);
 const maxMessages = 100;
 const messages = [];
 const clients = new Set();
@@ -1756,7 +1771,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     const result = request.method === "POST"
-      ? githubWatcher.addRepo(body?.repo, { addedBy: request.auth?.email || "" })
+      ? await githubWatcher.addRepo(body?.repo, { addedBy: request.auth?.email || "" })
       : githubWatcher.removeRepo(body?.repo);
     sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true, repo: result.repo } : { ok: false, error: result.error });
     return;
@@ -1807,7 +1822,11 @@ server.listen(port, host, () => {
   console.log(`Server bind: ${host}:${port}`);
   console.log(`Webhook callback: http://localhost:${port}/callback`);
   if (signingSecret) console.log("SeaTalk signature verification: enabled");
-  console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
+  if (process.env.GITHUB_WEBHOOK_SECRET) console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
+  githubPoller.start();
 });
 
-process.on("SIGINT", () => server.close(() => process.exit(0)));
+process.on("SIGINT", () => {
+  githubPoller.stop();
+  server.close(() => process.exit(0));
+});

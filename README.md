@@ -237,7 +237,9 @@ Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** ho�
    ```dotenv
    GITHUB_SEATALK_APP_ID=app_id_bot_github
    GITHUB_SEATALK_APP_SECRET=app_secret_bot_github
-   GITHUB_WEBHOOK_SECRET=chuoi_ngau_nhien_dai
+   GITHUB_TOKEN=pat_github_doc_repo
+   GITHUB_WATCH_REPOS=owner/repo
+   # GITHUB_WEBHOOK_SECRET=chuoi_ngau_nhien_dai
    GITHUB_ALERT_SEATALK_GROUP_ID=group_id_nhan_alert
    ```
 
@@ -245,11 +247,9 @@ Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** ho�
 
    **Chuyển từ bản cũ:** GitHub PR không còn dùng app `TASKS_SEATALK_*`. Bắt buộc cấu hình credentials `GITHUB_SEATALK_*` riêng; thiếu chúng sẽ không gửi alert. Các bot Tasks/Feedback giữ nguyên cấu hình.
 2. Mở dashboard → tab **GitHub PR**. Owner nhập `owner/name` (hoặc URL GitHub) rồi bấm **Đăng ký**. Danh sách lưu ở `.data/github-repos.json` (đổi bằng `GITHUB_REPOS_PATH`). Bấm **Gửi alert thử** để kiểm tra group.
-3. Trên GitHub (cần quyền admin repo): **Settings → Webhooks → Add webhook**
-   - Payload URL: `https://<domain>/webhook/github` (copy ở tab GitHub PR).
-   - Content type: `application/json`.
-   - Secret: đúng giá trị `GITHUB_WEBHOOK_SECRET`.
-   - Events: **Let me select individual events → Pull requests**.
-4. GitHub gửi `ping`; tab GitHub PR hiện "Webhook gần nhất" cho repo. Mỗi PR mới/commit mới xuất hiện realtime kèm trạng thái gửi alert.
+3. **Polling (phù hợp khi gateway chặn webhook):** tạo PAT GitHub và đặt `GITHUB_TOKEN`. Fine-grained PAT cần quyền đọc **Pull requests** và **Contents**, chọn từng repo cần theo dõi (có thể cần tổ chức duyệt). Server cần gọi HTTPS ra `api.github.com`. Khi đăng ký, bot kiểm tra quyền truy cập và lưu tên repo chuẩn.
+4. Lần poll đầu sau khoảng 10 giây tạo **baseline, không gửi alert PR cũ**. Các lần tiếp theo mặc định cách nhau 120 giây (bỏ qua nhịp nếu lần trước còn chạy); `GITHUB_POLL_INTERVAL_SECONDS` giới hạn 60–3600. Tab hiển thị chế độ, lần poll gần nhất/tiếp theo, lỗi và thời gian tạm dừng do giới hạn API. Khoảng 30 repo ở 120 giây là mức thoải mái; form vẫn giới hạn 200 repo.
+5. Đặt `GITHUB_WATCH_REPOS=owner/repo,team/another` để giữ danh sách qua deploy ZIP mới. Repo **từ cấu hình** không gỡ được trên dashboard. Giữ file `GITHUB_POLL_STATE_PATH` (mặc định `.data/github-poll-state.json`) qua deploy để giữ tiến độ; mất file sẽ tạo baseline mới. File không đọc được sẽ dừng poll đến khi sửa. Token hết hạn/401: thay token riêng tư và restart.
+6. **Webhook tùy chọn:** đặt `GITHUB_WEBHOOK_SECRET`, trên GitHub (quyền admin repo) vào **Settings → Webhooks → Add webhook**, Payload URL `https://<domain>/webhook/github`, Content type `application/json`, Secret đúng cấu hình, chọn **Pull requests**. Có thể chạy cùng polling; hai chế độ dùng chung bộ chống trùng trong một tiến trình.
 
-Webhook từ repo chưa đăng ký chỉ được ghi log, không gửi alert. Nếu gửi SeaTalk lỗi, dùng **Redeliver** trong trang webhook của GitHub để gửi lại. Lịch sử sự kiện chỉ nằm trong bộ nhớ; danh sách repo không nằm trong ZIP deploy nên cần đăng ký lại (hoặc khôi phục file) sau khi deploy mới.
+Webhook từ repo chưa đăng ký chỉ ghi log. Nếu SeaTalk lỗi, polling tự thử lại lần sau; webhook có thể dùng **Redeliver**. Lịch sử sự kiện/chống trùng nằm trong bộ nhớ nên restart có thể gửi lặp lại. Polling có thể bỏ lỡ PR mở rồi đóng giữa hai lần kiểm tra; tối đa 300 PR mở/repo và danh sách commit rút gọn. `GITHUB_API_BASE_URL` hỗ trợ GitHub Enterprise (ví dụ `https://host/api/v3`). Link dashboard chỉ cho phép `https://github.com/`.
