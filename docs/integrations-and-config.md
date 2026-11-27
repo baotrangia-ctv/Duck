@@ -442,3 +442,8 @@ Every send/retry resolves the current group; saving never replays already-sent a
 The packager accepts GitHub profiles without an env group, but still requires dedicated SeaTalk
 credentials and a webhook secret or GitHub token. Fresh ZIP deployment durability relies on the
 Sheet; local development must retain the settings file separately.
+
+GitHubRepos ignores fully blank rows. Invalid/duplicate rows display a warning with Sheet row
+numbers; valid repos continue polling and updating D:E. Add/remove is blocked until repair,
+then re-reads the registry. Removal writes the full block before clearing only the leftover tail.
+The test-alert response/log may identify the requesting owner; the group card uses a fixed title.

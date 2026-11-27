@@ -35,14 +35,19 @@ class GithubSheetsClient extends SheetsClient {
 
   async readRegistry() {
     const rows = await this.readValues(`${this.tab()}!A2:E`);
-    const seen = new Set();
-    return rows.map((row, index) => {
-      const repo = normalizeRepoName(row[0]);
-      if (!repo || seen.has(repoKey(repo))) throw new Error("Danh sách repo không hợp lệ hoặc trùng lặp.");
-      seen.add(repoKey(repo));
-      return { repo, addedBy: String(row[1] || ""), addedAt: String(row[2] || ""),
-        state: decodeHeads(row[3]), lastPollAt: String(row[4] || ""), rowNumber: index + 2 };
-    });
+    const seen = new Set(), entries = [], invalidRows = [];
+    for (const [index, row] of rows.entries()) {
+      if (row.every((cell) => String(cell ?? "").trim() === "")) continue;
+      try {
+        const repo = normalizeRepoName(row[0]);
+        if (!repo || seen.has(repoKey(repo))) throw new Error();
+        const state = decodeHeads(row[3]);
+        seen.add(repoKey(repo));
+        entries.push({ repo, addedBy: String(row[1] || ""), addedAt: String(row[2] || ""),
+          state, lastPollAt: String(row[4] || ""), rowNumber: index + 2 });
+      } catch { invalidRows.push(index + 2); }
+    }
+    return { entries, invalidRows };
   }
 
   async writeRange(range, values) {
@@ -62,8 +67,8 @@ class GithubSheetsClient extends SheetsClient {
   row(entry) { return [entry.repo, entry.addedBy, entry.addedAt, encodeHeads(entry.state), entry.lastPollAt || ""]; }
 
   async rewriteRepos(entries) {
-    await this.request(`${API}/${encodeURIComponent(this.spreadsheetId)}/values/${encodeURIComponent(`${this.tab()}!A2:E`)}:clear`, { method: "POST" });
     if (entries.length) await this.writeRange(`${this.tab()}!A2:E${entries.length + 1}`, entries.map((entry) => this.row(entry)));
+    await this.request(`${API}/${encodeURIComponent(this.spreadsheetId)}/values/${encodeURIComponent(`${this.tab()}!A${entries.length + 2}:E`)}:clear`, { method: "POST" });
   }
 
   async writeHeads(entry, json) {
@@ -77,6 +82,7 @@ function createGithubSheetRegistry({ sheets, seeds = "", now = () => new Date() 
   let loaded = false;
   let loadError = "";
   let rewritePending = false;
+  let invalidRows = [];
   const seedRepos = String(seeds).split(",").map(normalizeRepoName).filter(Boolean);
   const seedKeys = new Set(seedRepos.map(repoKey));
   const saved = new Map();
@@ -89,18 +95,28 @@ function createGithubSheetRegistry({ sheets, seeds = "", now = () => new Date() 
     return [...result.values()].sort((a, b) => a.repo.localeCompare(b.repo));
   }
 
+  function registryWarning() {
+    return invalidRows.length ? `Dòng Google Sheet GitHubRepos không hợp lệ hoặc trùng lặp: ${invalidRows.join(", ")}. Sửa các dòng này trước khi thêm/gỡ repo.` : "";
+  }
+
   async function ensureLoaded() {
-    if (loaded) return true;
+    if (loaded && !invalidRows.length) return true;
     return sheets.enqueue(async () => {
-      if (loaded) return true;
+      if (loaded && !invalidRows.length) return true;
       try {
-        const rows = await sheets.readRegistry();
-        entries = rows;
-        for (const entry of entries) saved.set(repoKey(entry.repo), encodeHeads(entry.state));
+        const snapshot = await sheets.readRegistry();
+        const previous = new Map(entries.map((entry) => [repoKey(entry.repo), entry]));
+        entries = snapshot.entries;
+        invalidRows = snapshot.invalidRows;
+        for (const entry of entries) {
+          saved.set(repoKey(entry.repo), encodeHeads(entry.state));
+          const dirty = previous.get(repoKey(entry.repo));
+          if (dirty && writeErrors.has(repoKey(entry.repo))) { entry.state = dirty.state; entry.lastPollAt = dirty.lastPollAt; }
+        }
         loaded = true;
         loadError = "";
         return true;
-      } catch { loadError = safeError; return false; }
+      } catch { loaded = false; loadError = safeError; return false; }
     });
   }
 
@@ -115,6 +131,7 @@ function createGithubSheetRegistry({ sheets, seeds = "", now = () => new Date() 
   async function change(value, options, remove) {
     if (!await ensureLoaded()) return { ok: false, status: 503, error: loadError, sheetWriteSucceeded: false };
     return sheets.enqueue(async () => {
+      if (invalidRows.length) return { ok: false, status: 409, error: registryWarning(), sheetWriteSucceeded: false };
       const repo = normalizeRepoName(value);
       const key = repoKey(repo);
       const entry = entries.find((item) => repoKey(item.repo) === key);
@@ -127,7 +144,7 @@ function createGithubSheetRegistry({ sheets, seeds = "", now = () => new Date() 
       try {
         await flushRewrite();
         if (remove) {
-          // Keep the desired full block in memory if clear succeeds but update fails.
+          // Retain the desired full block until both the write and tail clear succeed.
           entries = entries.filter((item) => item !== entry);
           rewritePending = true;
           await flushRewrite();
@@ -151,6 +168,7 @@ function createGithubSheetRegistry({ sheets, seeds = "", now = () => new Date() 
     storage: `Google Sheet · tab ${sheets.sheetName}`,
     ensureLoaded, list, has: (repo) => list().some((item) => repoKey(item.repo) === repoKey(repo)),
     get loadError() { return loadError; },
+    get warning() { return registryWarning(); },
     getStates() { return Object.fromEntries(entries.map((entry) => [repoKey(entry.repo), { ...entry.state, lastPollAt: entry.lastPollAt }])); },
     add: (repo, options) => change(repo, options, false), remove: (repo) => change(repo, {}, true),
     stateError: (repo) => writeErrors.get(repoKey(repo)) || "",

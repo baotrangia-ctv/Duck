@@ -104,7 +104,7 @@ for (const props of [{}, { httpStatus: 500, code: 1003 }, { httpStatus: 400 }, {
 
 test("test alert reports button form and sends an updated card with two commits", async () => {
   const s = sender();
-  assert.deepEqual(await s.watcher.sendTestAlert(), { ok: true, alertForm: "buttons" });
+  assert.deepEqual(await s.watcher.sendTestAlert(), { ok: true, alertForm: "buttons", requestedBy: "" });
   assert.equal(s.sent[0].interactive_message.elements.length, 4);
   assert.match(s.sent[0].interactive_message.elements[0].title.text, /PR cập nhật/);
   assert.match(s.sent[0].interactive_message.elements[1].description.text, /2 commit mới/);
@@ -116,4 +116,16 @@ test("SeaTalk request errors preserve existing message and expose HTTP status an
     assert.equal(error.message, "SeaTalk API lỗi: HTTP 200 bad card");
     assert.equal(error.httpStatus, 200); assert.equal(error.code, 1003); return true;
   });
+});
+
+test("test alert keeps requester in private diagnostics and never includes email in the group card", async () => {
+  const messages = [], logs = [];
+  const watcher = createGithubWatcher({ registry: createGithubRepoRegistry(), groupId: "group",
+    log: { info: (...args) => logs.push(args) },
+    seatalk: { isConfigured: () => true, sendGroupChat: async (_, message) => { messages.push(message); return {}; } } });
+  const result = await watcher.sendTestAlert({ requestedBy: "owner@example.com" });
+  assert.equal(result.requestedBy, "owner@example.com");
+  assert.match(JSON.stringify(logs), /owner@example.com/);
+  assert.match(JSON.stringify(messages), /Tin nhắn thử từ dashboard/);
+  assert.doesNotMatch(JSON.stringify(messages), /owner@example.com/);
 });

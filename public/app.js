@@ -247,7 +247,7 @@ function githubEventDetails(item) {
         const shaHtml = validRepo && validSha(sha) ? link(label, `https://github.com/${item.repo}/commit/${sha}`) : escapeHtml(label);
         html += `<span class="github-commit">${shaHtml} — ${escapeHtml(String(commit.message || "").split(/\r?\n/)[0])}</span>`;
       }
-      if (total > 3) html += `<span class="github-commit">… và ${total - Math.min(3, commits.length)} commit khác</span>`;
+      if (total > Math.min(3, commits.length)) html += `<span class="github-commit">… và ${total - Math.min(3, commits.length)} commit khác</span>`;
     } else {
       const label = `Commit mới (${String(item.beforeSha || "?").slice(0, 7)} → ${String(item.headSha || "?").slice(0, 7)})`;
       html = validRepo && validSha(item.beforeSha) && validSha(item.headSha)
@@ -301,9 +301,10 @@ function renderGithub() {
     + `<li>${escapeHtml(github.registryStorage || "file local")}</li>`
     + (github.groupSource ? `<li>${escapeHtml(github.groupSource)}</li>` : "")
     + (github.settingsError ? `<li data-ok="false">! ${escapeHtml(github.settingsError)}</li>` : "")
+    + (github.registryWarning ? `<li data-ok="false">! ${escapeHtml(github.registryWarning)}</li>` : "")
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");
   $("#githubGroupValue").textContent = owner ? github.groupId || "Chưa cấu hình" : "";
-  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !github.settingsError && !pollStatus ? "✓" : "!";
+  $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !github.registryWarning && !github.settingsError && !pollStatus ? "✓" : "!";
   $("#githubEventEmpty").style.display = events.length ? "none" : "grid";
   $("#githubEventTable").style.display = events.length ? "table" : "none";
   $("#githubEventBody").innerHTML = events.map((item) => {

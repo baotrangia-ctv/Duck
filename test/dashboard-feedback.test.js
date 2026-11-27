@@ -169,13 +169,14 @@ test("GitHub tab shows repos and escaped live PR events; only owners can change 
 test("GitHub warnings, retry updates and delivered card form appear safely in the dashboard", async () => {
   const s = setup({ hash: "#github" }); await new Promise((resolve) => setImmediate(resolve));
   s.globals.stream.onmessage({ data: JSON.stringify({ type: "snapshot", messages: [], github: {
-    registryStorage: "Google Sheet · tab <custom>", registryError: "<read error>", alertWarning: "Chưa cấu hình gửi alert",
+    registryStorage: "Google Sheet · tab <custom>", registryWarning: "Dòng <3, 5>", registryError: "<read error>", alertWarning: "Chưa cấu hình gửi alert",
     pollingConfigured: true, polling: { budgetWarning: "26 repo × 30 giây" },
     repos: [{ repo: "o/r", stateWarning: "<write error>" }],
     events: [{ id: "retry", alertType: "PR_UPDATED", alertStatus: "failed", attempts: 1 }],
   } }) });
   assert.match(s.node("#githubStatusList").innerHTML, /Google Sheet · tab &lt;custom&gt;/);
   assert.match(s.node("#githubStatusList").innerHTML, /26 repo × 30 giây/);
+  assert.match(s.node("#githubStatusList").innerHTML, /Dòng &lt;3, 5&gt;/);
   assert.match(s.node("#githubStatusList").innerHTML, /Chưa cấu hình gửi alert/);
   assert.match(s.node("#githubRepoList").innerHTML, /&lt;write error&gt;/);
   s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_event_update", id: "retry", event: {
@@ -214,6 +215,7 @@ test("GitHub event table has five columns and escaped commit summaries with rest
   assert.match(html, /https:\/\/github.com\/o\/r\/commit\/a{40}/);
   assert.match(html, /github-repo-meta">polling/);
   assert.doesNotMatch(html, /secret-sender|second line|<img/);
+  assert.match(show({ ...event, commitTotal: 3, commitDetails: event.commitDetails.slice(0, 1) }), /… và 2 commit khác/);
   html = show({ ...event, commitDetails: [], beforeSha: "a".repeat(40), headSha: "b".repeat(40) });
   assert.match(html, /Commit mới \(aaaaaaa → bbbbbbb\)/);
   assert.match(html, /compare\/a{40}\.\.\.b{40}/);

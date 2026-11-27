@@ -142,8 +142,9 @@ HTTPS and actual SeaTalk group delivery remain unverified by offline checks.
 ## GitHub durability, cards and retries
 
 - `github-sheets.test.js`: injected Sheets transport checks startup load ordering, fail-closed
-  malformed/failed reads, append/removal, queued writes, D:E change-only updates, retained dirty
-  state, restart persistence, read-only seeds and the 40000-character cap. File fallback is covered
+  reads, valid-row recovery with blank/invalid/duplicate row warnings, append/removal, queued
+  writes, D:E change-only updates, retained dirty state, restart persistence, read-only seeds
+  and the 40000-character cap. File fallback is covered
   by `github-poller.test.js`. No real Google access is performed.
 - `github-card.test.js`: exact opened/reopened/updated JSON, drafts, force pushes, missing commits,
   bounded and neutralized text, URL restrictions, API-rejection fallback/memory, no fallback for
@@ -172,3 +173,8 @@ commit caps/counts, draft/force-push labels, URL restrictions and message escapi
 The packager runs only against generated fixture configuration; no workspace credentials or
 live GitHub/Google/SeaTalk endpoints are used. Deployed GitHubSettings writes, persistence after
 a fresh ZIP, delivery to a changed group and test-alert redirect acceptance remain unverified.
+
+Registry review regression tests verify original row positions after gaps, add/remove blocking,
+repair recovery, failed head writes across warning refresh, full-block-write before tail-clear,
+no clear after a failed write and restart with duplicates after a failed tail clear. Card tests
+verify requester email stays out of the group message. DOM fakes escape row-number warnings.

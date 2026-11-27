@@ -56,6 +56,7 @@ function createGithubWatcher({
       ...settings?.status(),
       seatalkConfigured: Boolean(seatalk?.isConfigured?.()),
       registryError: registry.loadError || "",
+      registryWarning: registry.warning || "",
       registryStorage: registry.storage || "file local",
       alertWarning: canSend() ? "" : "Chưa cấu hình gửi alert",
       repos: registry.list().map((entry) => ({ ...entry, ...poller?.repoStatus(entry.repo), lastDeliveryAt: lastDelivery.get(repoKey(entry.repo)) || null })),
@@ -295,12 +296,13 @@ function createGithubWatcher({
     if (!seatalk?.isConfigured?.()) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR." };
     try {
       const { form } = await sendAlert({
-        type: "PR_UPDATED", repo: "owner/repo", number: 1, title: `Tin nhắn thử từ dashboard${requestedBy ? ` (${requestedBy})` : ""}`,
+        type: "PR_UPDATED", repo: "owner/repo", number: 1, title: "Tin nhắn thử từ dashboard",
         url: "https://github.com/owner/repo/pull/1", author: "octocat", sender: "octocat", headRef: "feature", baseRef: "main",
         beforeSha: "a".repeat(40), headSha: "b".repeat(40), commitTotal: 2,
         commitDetails: [{ sha: "b".repeat(40), message: "Cập nhật tính năng" }, { sha: "c".repeat(40), message: "Bổ sung kiểm tra" }],
       });
-      return { ok: true, alertForm: form };
+      log.info?.("GitHub test alert:", { requestedBy, alertForm: form });
+      return { ok: true, alertForm: form, requestedBy };
     } catch (error) {
       return { ok: false, status: 502, error: safeSeaTalkFailure(error) };
     }

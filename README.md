@@ -267,3 +267,8 @@ cấu hình lưu ở `.data/github-settings.json`; cần tự giữ file này. �
 để tránh ghi đè và dùng group dự phòng nếu có. Viewer chỉ thấy “Đã cấu hình”; owner mới thấy ID.
 Hai thẻ **Thêm Webhook trên GitHub** và **Thêm GitHub Token** luôn hiện kèm trạng thái riêng.
 Bảng sự kiện hiển thị commit mới (tối đa ba dòng), draft/force push và liên kết so sánh an toàn.
+
+Dòng GitHubRepos trống hoàn toàn được bỏ qua. Dòng sai/trùng hiện cảnh báo số dòng trên dashboard;
+repo hợp lệ vẫn được poll. Sửa các dòng cảnh báo trước khi thêm/gỡ repo; bot tự đọc lại khi thử
+thao tác hoặc ở lần poll tiếp theo. Khi gỡ, bot ghi danh sách trước rồi mới xóa phần dư để tránh
+mất toàn bộ đăng ký nếu ghi lỗi. Card **Gửi alert thử** không chứa email người yêu cầu.

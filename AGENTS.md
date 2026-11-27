@@ -53,7 +53,7 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | src/access-control.js | Dashboard/API route-role table and same-origin checks |
 | src/github-settings.js | Website Group ID in GitHubSettings A:D or atomic local file; env fallback and owner-only ID exposure |
 | src/github-card.js | Concise sanitized GitHub PR cards and restricted redirect URLs; live schema unverified |
-| src/github-sheets.js | Dedicated GitHubRepos A:E registry and heads, queued RAW writes and fail-closed startup |
+| src/github-sheets.js | Dedicated GitHubRepos A:E registry and heads, queued RAW write-before-tail-clear, row warnings and fail-closed reads |
 | src/github-webhook.js, src/github-repos.js, src/github-watch.js, src/github-poller.js | GitHub webhook/poll detection, registered/seed repos, persisted cursors and shared SeaTalk alerts |
 | src/thread-sessions.js | In-memory thread/task model and routing |
 | src/confirmation-auth.js | Identity checks for confirmations and updates |

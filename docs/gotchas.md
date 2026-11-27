@@ -401,17 +401,23 @@ When GITHUB_REPOS_SPREADSHEET_ID (default Tasks spreadsheet ID) is present, crea
 GITHUB_REPOS_SHEET_NAME tab (default GitHubRepos) manually. A:E headers are `Repo | Added By |
 Added At | PR Heads | Last Poll At`. The shared service account needs Editor. No headers are
 written, and Tasks/Feedback columns and write flags are independent.
-The Sheet loads before polling, replaces local files as source of truth, and read/validation
-failures block polling and all writes until a later read succeeds. Registrations append; removal
-clears and rewrites only A2:E through the shared client queue. Failed rewrites keep the desired
-block in memory for retry. PR heads update only D:E when initialized/heads change, with pending
-writes retried after failures. Last Poll At in Sheets records the last changed-state write,
+The Sheet loads before polling and replaces local files as source of truth. Read failures block
+polling and all registry writes until a later read succeeds. Fully blank rows are skipped. Invalid
+or duplicate nonblank rows are omitted from polling, with their Sheet row numbers shown as a
+dashboard warning; valid repos keep polling and their D:E writes retain the original row positions.
+Add/remove returns 409 until repair; warning snapshots are re-read on the next cycle/mutation so
+fixed rows resume without restart. No invalid rows are silently deleted by a registry mutation.
+Registrations append. Removal writes the complete A2:E{n+1} block first, then clears only the
+A{n+2}:E leftover tail (A2:E when removing the final repo), through the shared client queue.
+Failed rewrites keep the desired block in memory for retry. A crash after writing but before tail
+clear can leave duplicates, which restart detects and warns about instead of losing all repos.
+PR heads update only D:E when initialized/heads change, with pending writes retried after failures. Last Poll At in Sheets records the last changed-state write,
 while dashboard poll timestamps remain current. JSON is below 40000 characters; oldest PR
 numbers are dropped with a truncated flag. Seeds merge read-only and are never inserted into
 Sheets; seed-only heads therefore remain process-local. Existing registered seed rows retain heads.
 With no spreadsheet configured, both atomic local files remain available for development.
-Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
-head writes, retry, cap and restart persistence; no deployed Google access is verified.
+Offline github-sheets tests cover load ordering, fail-closed reads, partial row warnings, mutation
+queues, change-only head writes, retry, cap and restart persistence; no deployed Google access is verified.
 
 ## GitHub concise cards and redirect fallback
 
@@ -455,3 +461,6 @@ and SeaTalk redirect acceptance remain unverified by offline tests.
 Both Quick Setup cards remain visible with independent configured badges. Recent events use
 five columns and escaped commit first lines (three shown, five stored), draft/force-push labels
 and validated github.com commit/compare links; the source marker appears below the event label.
+
+Test alert cards use the fixed text `Tin nhắn thử từ dashboard`. The requester email stays in
+server diagnostics and the owner-only test-alert response; it is never posted into the group.
