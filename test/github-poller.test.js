@@ -218,12 +218,12 @@ test("overlapping cycle is skipped; repos run sequentially; timers are injected 
   assert.equal(s.calls.length, 1);
   finish(reply([])); await first;
   assert.equal(s.calls.length, 2);
-  assert.equal(s.timers[1].delay, 60000);
+  assert.equal(s.timers[1].delay, 30000);
   s.poller.stop(); assert.equal(s.poller.status().nextPollAt, null);
   assert.equal(s.cleared[0], s.timers[2]);
   assert.equal(setup({ intervalSeconds: 9999 }).poller.status().intervalSeconds, 3600);
-  assert.equal(setup({ intervalSeconds: 0 }).poller.status().intervalSeconds, 60);
-  assert.equal(setup({ intervalSeconds: "invalid" }).poller.status().intervalSeconds, 120);
+  assert.equal(setup({ intervalSeconds: 0 }).poller.status().intervalSeconds, 30);
+  assert.equal(setup({ intervalSeconds: "invalid" }).poller.status().intervalSeconds, 30);
   const disabled = setup({ token: "" }); disabled.poller.start();
   assert.equal(disabled.timers.length, 0); assert.equal(await disabled.poller.cycle(), false);
 });
@@ -359,4 +359,19 @@ test("server wiring selects modes, awaits registration checks and stops injected
     assert.equal(cleared[0], timers[0]);
     assert.doesNotMatch(JSON.stringify([logs, api.githubWatcher.snapshot()]), new RegExp(TOKEN));
   }
+});
+
+
+test("30 second default and budget warning follow registry changes without changing interval", () => {
+  const registry = createGithubRepoRegistry();
+  const warnings = [];
+  const s = setup({ registry, log: { warn: (message) => warnings.push(message) } });
+  assert.equal(s.poller.status().intervalSeconds, 30);
+  for (let i = 0; i < 26; i++) registry.add(`o/r${i}`);
+  assert.equal(s.poller.status().estimatedRequestsPerHour, 3120);
+  assert.match(s.poller.status().budgetWarning, /26 repo × 30 giây/);
+  assert.equal(warnings.length, 1);
+  registry.remove("o/r25");
+  assert.equal(s.poller.status().budgetWarning, "");
+  assert.equal(setup({ intervalSeconds: "" }).poller.status().intervalSeconds, 30);
 });

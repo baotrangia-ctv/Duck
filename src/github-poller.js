@@ -6,13 +6,13 @@ const INVALID_TOKEN = "GITHUB_TOKEN không hợp lệ hoặc đã hết hạn";
 const NO_ACCESS = "Không truy cập được repo (sai tên hoặc token chưa được cấp quyền)";
 
 function createGithubPoller({
-  token = "", intervalSeconds = 120, path, apiBaseUrl = "https://api.github.com",
+  token = "", intervalSeconds = 30, path, apiBaseUrl = "https://api.github.com",
   registry, watcher, fetchImpl = globalThis.fetch, now = () => new Date(),
-  setTimer = setTimeout, clearTimer = clearTimeout,
+  setTimer = setTimeout, clearTimer = clearTimeout, log = console,
 } = {}) {
   const enabled = Boolean(token);
-  const seconds = intervalSeconds === "" || Number.isNaN(Number(intervalSeconds)) ? 120 : Number(intervalSeconds);
-  const intervalMs = Math.min(3600, Math.max(60, seconds)) * 1000;
+  const seconds = intervalSeconds === "" || !Number.isFinite(Number(intervalSeconds)) ? 30 : Number(intervalSeconds);
+  const intervalMs = Math.min(3600, Math.max(30, seconds)) * 1000;
   const base = new URL(apiBaseUrl.replace(/\/$/, "") + "/");
   let states = Object.create(null);
   let stateError = "";
@@ -57,9 +57,22 @@ function createGithubPoller({
     return `Bị giới hạn GitHub API đến ${time}`;
   }
 
+  let budgetCount;
+  function budget() {
+    const count = registry.list().length;
+    const estimate = count * 3600 / (intervalMs / 1000);
+    const warning = estimate > 3000 ? `${count} repo × ${intervalMs / 1000} giây có thể vượt giới hạn GitHub API; nên tăng GITHUB_POLL_INTERVAL_SECONDS` : "";
+    if (count !== budgetCount) {
+      budgetCount = count;
+      if (warning) log.warn?.(warning);
+    }
+    return { estimatedRequestsPerHour: estimate, budgetWarning: warning };
+  }
+  budget();
+
   function status() {
     return {
-      intervalSeconds: intervalMs / 1000, nextPollAt,
+      intervalSeconds: intervalMs / 1000, nextPollAt, ...budget(),
       pausedUntil: pausedUntil > now().getTime() ? new Date(pausedUntil).toISOString() : null,
       error: invalidToken ? INVALID_TOKEN : stateError || (pausedUntil > now().getTime() ? pauseMessage() : ""),
       invalidToken, running,

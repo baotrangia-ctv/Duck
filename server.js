@@ -223,7 +223,7 @@ const githubWatcher = createGithubWatcher({
 });
 const githubPoller = createGithubPoller({
   token: process.env.GITHUB_TOKEN || "",
-  intervalSeconds: process.env.GITHUB_POLL_INTERVAL_SECONDS || 120,
+  intervalSeconds: process.env.GITHUB_POLL_INTERVAL_SECONDS || 30,
   path: resolve(root, process.env.GITHUB_POLL_STATE_PATH || ".data/github-poll-state.json"),
   apiBaseUrl: process.env.GITHUB_API_BASE_URL || "https://api.github.com",
   registry: githubRegistry,

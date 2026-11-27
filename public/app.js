@@ -260,6 +260,7 @@ function renderGithub() {
   const pollStatus = github.polling?.error || "";
   const nextPoll = github.polling?.nextPollAt ? `Lần poll tiếp theo: ${formatDate(github.polling.nextPollAt)}` : "";
   $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")
+    + (github.polling?.budgetWarning ? `<li data-ok="false">! ${escapeHtml(github.polling.budgetWarning)}</li>` : "")
     + (nextPoll ? `<li>${escapeHtml(nextPoll)}</li>` : "")
     + (pollStatus ? `<li data-ok="false">! ${escapeHtml(pollStatus)}</li>` : "")
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");

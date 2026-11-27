@@ -49,7 +49,7 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
 | GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
 | GitHub | GITHUB_TOKEN | empty | For polling mode | GitHub PAT; enables outbound polling independently of webhook mode; never exposed through status/events |
-| GitHub | GITHUB_POLL_INTERVAL_SECONDS | 120 | No | Clamped to 60–3600 seconds; first cycle after about 10 seconds |
+| GitHub | GITHUB_POLL_INTERVAL_SECONDS | 30 | No | Clamped to 30–3600 seconds; first cycle after about 10 seconds |
 | GitHub | GITHUB_POLL_STATE_PATH | .data/github-poll-state.json | No | Atomic per-repo baseline, ETag, PR heads and poll health; preserve across deploys |
 | GitHub | GITHUB_API_BASE_URL | https://api.github.com | No | REST API base, including Enterprise prefix such as https://host/api/v3; pagination stays within this prefix |
 | GitHub | GITHUB_WATCH_REPOS | empty | No | Comma-separated owner/name seeds merged with registry; dashboard cannot remove them |
@@ -415,6 +415,6 @@ and restart after expiry or a 401. GITHUB_TOKEN is distinct from GITHUB_SEATALK_
 The POST registration check returns a Vietnamese 400 for inaccessible repos or invalid tokens;
 webhook-only registration stays local. GET /api/github and SSE include mode/poll health, never PATs.
 
-Keep roughly 30 repositories at the default 120 seconds for comfortable API usage. The dashboard
+At the default 30 seconds, more than 25 repositories triggers a budget warning. The dashboard
 registration cap remains 200 including configured seeds; compare calls and pagination consume extra
 requests. Seeds survive a ZIP with empty .data; restore the poll state too to retain cursors.

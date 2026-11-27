@@ -373,7 +373,7 @@ including a fresh ZIP without restored .data, creates another silent baseline. K
 durable storage to preserve cursors. An unreadable file blocks polling until fixed. Configured
 seeds retain repo registration after a fresh ZIP; file-only registrations need restore.
 
-GitHub rate limits include other uses of the same token. Start around 30 repos at 120 seconds;
+GitHub rate limits include other uses of the same token. Start around 25 repos at 30 seconds or increase the interval;
 the 200-repo registration cap is not a throughput promise. Three pages cap the listing at 300 PRs;
 truncated listings retain unseen cached heads. Pagination plus ETags can delay observing changes
 that only affect later pages until page one's ETag changes. Compare cards show a bounded sample
@@ -387,3 +387,10 @@ alert-ID cache. A reopened PR has PR_REOPENED in webhook mode versus PR_OPENED a
 so those distinct event types can each alert. History/dedupe reset on restart; delivery before a
 crash preceding state persistence can be repeated. Missing webhook deliveries are not backfilled
 by webhook mode itself. Polling only observes heads present in its next successful open listing.
+
+The default/minimum polling interval is 30 seconds (maximum 3600). Startup and repo-list
+changes estimate `repoCount * 3600 / interval`; above 3000 requests/hour the log and dashboard
+warn without changing the interval. This leaves headroom under the 5000 authenticated requests/hour
+budget; pagination, comparisons and other token usage consume more. Do not rely on 304 exemptions.
+GitHub list responses can lag a push by a few seconds to about a minute; 30 seconds bounds our
+scheduled wait, not GitHub's visibility delay or total end-to-end latency.

@@ -402,8 +402,8 @@ both, or disabled. Owner registration first GETs /repos/owner/name and stores th
 full_name. GITHUB_WATCH_REPOS seeds merge with file registrations and cannot be deleted through
 the dashboard. All alerts still use the dedicated GitHub bot and fixed SeaTalk group.
 
-After about 10 seconds the injected scheduler runs a cycle; later cycles wait the clamped 60–3600
-second interval (default 120). Repositories run sequentially. An overlapping cycle
+After about 10 seconds the injected scheduler runs a cycle; later cycles wait the clamped 30–3600
+second interval (default 30). Repositories run sequentially. An overlapping cycle
 returns immediately; one repo failure leaves the others eligible. SIGINT stops future scheduling.
 Each request uses a 15-second timeout. Open PR listing reads at most three pages of 100, follows
 same-API Link next URLs, and conditionally GETs page one with its ETag. A 304 skips further work.
