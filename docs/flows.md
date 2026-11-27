@@ -447,3 +447,17 @@ Sheets; seed-only heads therefore remain process-local. Existing registered seed
 With no spreadsheet configured, both atomic local files remain available for development.
 Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
 head writes, retry, cap and restart persistence; no deployed Google access is verified.
+
+## GitHub concise cards and redirect fallback
+
+PR cards use one title (100 chars), one format-1 description (1000 chars), and two redirect
+buttons restricted to HTTPS github.com URLs. GitHub text is collapsed and markdown controls
+neutralized; PR titles cap at 120 and commit first lines at 72, with five commit lines maximum.
+Only bold is relied upon. The redirect schema is UNVERIFIED against the live SeaTalk platform.
+An HTTP 2xx/4xx response with nonzero SeaTalk code triggers one immediate retry without buttons,
+with a plain PR URL. Rejection is remembered until restart. Network and 5xx errors never trigger
+this fallback. Events record alertForm (`buttons` or `fallback`); test-alert sends two sample
+commits in an updated card and reports that form in API/dashboard. SeaTalk errors carry status
+and code; rejection logs contain only numeric diagnostics. Offline github-card tests exercise
+exact JSON, unsafe URLs, sanitization/lengths, fallback gates/memory and test-alert reporting.
+Use **Gửi alert thử** only when a real-group check is authorized to verify client button behavior.

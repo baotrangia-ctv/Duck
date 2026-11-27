@@ -443,7 +443,10 @@ class SeaTalkClient {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || Number(data.code || 0) !== 0) {
-      throw new Error(`SeaTalk API lỗi: HTTP ${response.status} ${data.message || `code ${data.code ?? "unknown"}`}`);
+      const error = new Error(`SeaTalk API lỗi: HTTP ${response.status} ${data.message || `code ${data.code ?? "unknown"}`}`);
+      error.httpStatus = response.status;
+      error.code = data.code;
+      throw error;
     }
     return data;
   }

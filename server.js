@@ -1787,7 +1787,7 @@ const server = createServer(async (request, response) => {
 
   if (request.method === "POST" && pathname === "/api/github/test-alert") {
     const result = await githubWatcher.sendTestAlert({ requestedBy: request.auth?.email || "" });
-    sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true } : { ok: false, error: result.error });
+    sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true, alertForm: result.alertForm } : { ok: false, error: result.error });
     return;
   }
 

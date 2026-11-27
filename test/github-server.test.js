@@ -78,6 +78,10 @@ await import("./server.js");
         response = await post("/api/github/test-alert");
         assert.equal(response.status, mode === "missing" ? 400 : 200);
         if (mode === "missing") assert.match((await response.json()).error, /GITHUB_SEATALK_APP_ID/);
+        else {
+          assert.equal((await response.json()).alertForm, "buttons");
+          assert.match(messages[0].body.message.interactive_message.elements[0].title.text, /PR cập nhật/);
+        }
         response = await post("/api/github/repos", { repo: "owner/repo" });
         assert.equal(response.status, 200);
         const payload = {

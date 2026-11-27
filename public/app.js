@@ -482,8 +482,8 @@ $("#githubTestButton").addEventListener("click", async () => {
   const button = $("#githubTestButton");
   button.disabled = true;
   try {
-    await sendGithubRequest("POST", "/api/github/test-alert");
-    setGithubMessage("Đã gửi alert thử vào group SeaTalk.");
+    const result = await sendGithubRequest("POST", "/api/github/test-alert");
+    setGithubMessage(result.alertForm === "fallback" ? "Đã gửi alert thử không có nút (fallback) vào group SeaTalk." : "Đã gửi alert thử có nút mở liên kết vào group SeaTalk.");
   } catch (error) {
     setGithubMessage(error.message, true);
   } finally {

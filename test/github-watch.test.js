@@ -92,11 +92,11 @@ test("alert card is Vietnamese and carries repo, PR, branches, commits and links
   const { alert } = classifyGithubDelivery({ event: "pull_request", payload: prPayload({ action: "synchronize" }), isRegistered: () => true });
   const card = buildGithubPrAlertMessage(alert);
   const [title, description] = card.interactive_message.elements;
-  assert.equal(title.title.text, "🔄 Pull request có commit mới · Owner/Repo #7");
-  assert.match(description.description.text, /\*\*PR:\*\* #7 Thêm tính năng/);
-  assert.match(description.description.text, /\*\*Nhánh:\*\* feature → main/);
-  assert.match(description.description.text, /\*\*Commit:\*\* bbbbbbb → aaaaaaa/);
-  assert.match(description.description.text, /compare\/b{40}\.\.\.a{40}/);
+  assert.equal(title.title.text, "🔄 PR cập nhật · Owner/Repo #7");
+  assert.match(description.description.text, /\*\*Thêm tính năng\*\*/);
+  assert.match(description.description.text, /feature → main/);
+  assert.match(description.description.text, /Có commit mới \(bbbbbbb → aaaaaaa\)/);
+  assert.match(card.interactive_message.elements[2].button.mobile_link.path, /compare\/b{40}\.\.\.a{40}/);
 });
 
 test("webhook sends one group alert per PR head and ignores redeliveries", async () => {

@@ -5,58 +5,7 @@ import {
   verifyGithubSignature,
 } from "./github-webhook.js";
 
-const ALERT_TITLES = {
-  PR_OPENED: "🆕 Pull request mới",
-  PR_REOPENED: "♻️ Pull request được mở lại",
-  PR_UPDATED: "🔄 Pull request có commit mới",
-};
-
-function shortSha(value) {
-  return value ? String(value).slice(0, 7) : "?";
-}
-
-function value(field) {
-  const text = String(field ?? "").replace(/\s+/g, " ").trim();
-  return text || "—";
-}
-
-function buildGithubPrAlertMessage(alert) {
-  const lines = [
-    `**Repo:** ${value(alert.repo)}`,
-    `**PR:** #${alert.number} ${value(alert.title)}${alert.draft ? " (draft)" : ""}`,
-    `**Tác giả:** ${value(alert.author)}`,
-    `**Nhánh:** ${value(alert.headRef)} → ${value(alert.baseRef)}`,
-  ];
-  if (alert.type === "PR_UPDATED") {
-    lines.push(`**Commit:** ${shortSha(alert.beforeSha)} → ${shortSha(alert.headSha)}`);
-    if (alert.sender) lines.push(`**Người push:** ${value(alert.sender)}`);
-  } else if (alert.headSha) {
-    lines.push(`**Head commit:** ${shortSha(alert.headSha)}`);
-  }
-  if (alert.commits !== null && alert.commits !== undefined) lines.push(`**Tổng số commit:** ${alert.commits}`);
-  if (alert.forcePush) lines.push("**Force push:** Có");
-  if (alert.commitDetails) {
-    for (const commit of alert.commitDetails.slice(0, 5)) {
-      lines.push(`${shortSha(commit.sha)} ${value(commit.message).slice(0, 100)} · ${value(commit.author)}`);
-    }
-    const extra = (alert.commitTotal || alert.commitDetails.length) - Math.min(5, alert.commitDetails.length);
-    if (extra > 0) lines.push(`… và ${extra} commit khác`);
-    if (alert.truncated) lines.push("Danh sách commit đã rút gọn.");
-  }
-  lines.push(`**Link:** ${value(alert.url)}`);
-  if (alert.type === "PR_UPDATED" && alert.beforeSha && alert.headSha) {
-    lines.push(`**So sánh:** https://github.com/${alert.repo}/compare/${alert.beforeSha}...${alert.headSha}`);
-  }
-  return {
-    tag: "interactive_message",
-    interactive_message: {
-      elements: [
-        { element_type: "title", title: { text: `${ALERT_TITLES[alert.type] || "Pull request"} · ${alert.repo} #${alert.number}`.slice(0, 200) } },
-        { element_type: "description", description: { format: 1, text: lines.join("\n") } },
-      ],
-    },
-  };
-}
+import { buildGithubPrAlertMessage } from "./github-card.js";
 
 function header(headers, name) {
   const raw = headers?.[name.toLowerCase()];
@@ -79,6 +28,7 @@ function createGithubWatcher({
   const lastDelivery = new Map();
   const pending = new Map();
   let poller;
+  let buttonsRejected = false;
   let sequence = 0;
 
   function status() {
@@ -114,6 +64,23 @@ function createGithubWatcher({
     broadcast({ type: "github_event_update", id: record.id, event: record });
   }
 
+  async function sendAlert(alert) {
+    const form = buttonsRejected ? "fallback" : "buttons";
+    try {
+      const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert, { buttons: !buttonsRejected }));
+      return { result, form };
+    } catch (error) {
+      const status = Number(error.httpStatus), code = Number(error.code);
+      const apiRejection = (status >= 200 && status < 300 || status >= 400 && status < 500)
+        && error.code !== undefined && error.code !== null && Number.isFinite(code) && code !== 0;
+      if (form !== "buttons" || !apiRejection) throw error;
+      buttonsRejected = true;
+      log.error?.("GitHub PR redirect buttons rejected.", { httpStatus: status, code });
+      const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert, { buttons: false }));
+      return { result, form: "fallback" };
+    }
+  }
+
   async function deliverAlert(record, alert) {
     if (!groupId || !seatalk?.isConfigured?.()) {
       alerts.delete(alert.id);
@@ -125,8 +92,8 @@ function createGithubWatcher({
     }
     updateEvent(record, { alertStatus: "sending", alertError: "" });
     try {
-      const result = await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage(alert));
-      updateEvent(record, { alertStatus: "sent", alertMessageId: result?.message_id || null });
+      const { result, form } = await sendAlert(alert);
+      updateEvent(record, { alertStatus: "sent", alertMessageId: result?.message_id || null, alertForm: form });
       return true;
     } catch (error) {
       // Allow a manual GitHub redelivery to retry a failed alert.
@@ -253,11 +220,13 @@ function createGithubWatcher({
     if (!groupId) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." };
     if (!seatalk?.isConfigured?.()) return { ok: false, status: 400, error: "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR." };
     try {
-      await seatalk.sendGroupChat(groupId, buildGithubPrAlertMessage({
-        type: "PR_OPENED", repo: "owner/repo", number: 1, title: `Tin nhắn thử từ dashboard${requestedBy ? ` (${requestedBy})` : ""}`,
-        url: "https://github.com/owner/repo/pull/1", author: "octocat", headRef: "feature", baseRef: "main", headSha: null, commits: null,
-      }));
-      return { ok: true };
+      const { form } = await sendAlert({
+        type: "PR_UPDATED", repo: "owner/repo", number: 1, title: `Tin nhắn thử từ dashboard${requestedBy ? ` (${requestedBy})` : ""}`,
+        url: "https://github.com/owner/repo/pull/1", author: "octocat", sender: "octocat", headRef: "feature", baseRef: "main",
+        beforeSha: "a".repeat(40), headSha: "b".repeat(40), commitTotal: 2,
+        commitDetails: [{ sha: "b".repeat(40), message: "Cập nhật tính năng" }, { sha: "c".repeat(40), message: "Bổ sung kiểm tra" }],
+      });
+      return { ok: true, alertForm: form };
     } catch (error) {
       return { ok: false, status: 502, error: "Gửi alert thử thất bại." };
     }

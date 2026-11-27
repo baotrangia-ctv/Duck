@@ -78,9 +78,9 @@ test("baseline is silent, then opened and changed heads use shared alerts and co
   assert.equal(event.commitDetails[0].message.length, 100);
   assert.equal(event.truncated, true);
   const text = s.sent.at(-1).message.interactive_message.elements[1].description.text;
-  assert.match(text, /\(draft\)/);
+  assert.match(s.sent[0].message.interactive_message.elements[1].description.text, /\(draft\)/);
   assert.match(text, /… và 20 commit khác/);
-  assert.match(text, /octocat/);
+  assert.match(text, /👤 author/);
   assert.doesNotMatch(text, /second line/);
   const { headers, signal, redirect } = s.calls[0].config;
   assert.equal(headers.Authorization, `Bearer ${TOKEN}`);
@@ -99,7 +99,7 @@ for (const comparison of ["diverged", "behind", "404"]) {
     if (comparison === "404") s.respond(reply([{ sha: sha("b"), commit: { message: "force" } }]));
     await s.poller.cycle();
     assert.equal(s.watcher.snapshot().events[0].forcePush, true);
-    assert.match(s.sent[0].message.interactive_message.elements[1].description.text, /Force push/);
+    assert.match(s.sent[0].message.interactive_message.elements[1].description.text, /force push/);
   });
 }
 

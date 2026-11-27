@@ -97,3 +97,7 @@ budget. Keep (b) pending readable official documentation and consider (c) only w
 reports justify hosting and authenticating a separate form. Before implementation, obtain an
 accessible official specification for the exact element/link schemas, callback fields and
 limits, then separately authorize live app/client checks; this research performed none.
+
+Implementation follow-up (2026-11-27): GitHub PR cards now attempt the owner's proposed
+redirect schema with an API-rejection fallback to a button-free card. This does not verify
+the platform schema; all original research findings describe the pre-change inventory.
