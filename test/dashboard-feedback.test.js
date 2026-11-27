@@ -41,7 +41,7 @@ function setup({ role = "owner", hash = "#tasks", remembered = "tasks" } = {}) {
 
 const record = (bot, description) => ({ id: "same", bot, receivedAt: "2026-11-06T05:00:00Z", parsed: { kind: "message", title: description }, processing: { extraction: { status: bot === "tasks" ? "complete" : "extracted", description, taskContent: description, type: "BUG", name: "u@example.com", category: "UI/UX", createdAt: "11/06/2026" }, sheet: { status: "awaiting_confirmation" }, confirmation: { status: "sent" } } });
 
-test("GitHub mode-aware setup, seed controls and poll health escape text", async () => {
+test("GitHub always-visible setup, seed controls and poll health escape text", async () => {
   const s = setup(); await new Promise((resolve) => setImmediate(resolve));
   for (const [webhookConfigured, pollingConfigured] of [[false, true], [true, false], [true, true], [false, false]]) {
     s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_status", github: {
@@ -50,9 +50,11 @@ test("GitHub mode-aware setup, seed controls and poll health escape text", async
       repos: [{ repo: "o/r", fromConfig: true, initialized: false, lastError: "<img src=x onerror=evil>" }],
     } }) });
     const status = s.node("#githubStatusList").innerHTML;
-    assert.equal(s.node("#githubWebhookSetup").hidden, !webhookConfigured);
-    assert.equal(s.node("#githubPollingSetup").hidden, webhookConfigured);
-    assert.equal(s.node("#githubWebhookAddress").hidden, !webhookConfigured);
+    assert.equal(s.node("#githubWebhookSetup").hidden, false);
+    assert.equal(s.node("#githubWebhookBadge").textContent, webhookConfigured ? "Đang bật" : "Chưa bật");
+    assert.equal(s.node("#githubPollingBadge").textContent, pollingConfigured ? "Đang bật" : "Chưa bật");
+    assert.equal(s.node("#githubPollingSetup").hidden, false);
+    assert.equal(s.node("#githubWebhookAddress").hidden, false);
     assert.doesNotMatch(status, /Thiếu GITHUB_WEBHOOK_SECRET|<b>/);
     assert.match(status, /&lt;b&gt;Bị giới hạn/);
     assert.match(status, /Lần poll tiếp theo/);
@@ -186,4 +188,10 @@ test("GitHub warnings, retry updates and delivered card form appear safely in th
     await s.node("#githubTestButton").handlers.click();
     assert.match(s.node("#githubRepoMessage").textContent, alertForm === "fallback" ? /không có nút/ : /có nút mở liên kết/);
   }
+});
+
+test("GitHub setup explains both detectors without collecting credentials", () => {
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /id="github(?:Webhook|Polling)Setup" hidden/);
+  for (const text of ["Thêm Webhook trên GitHub", "Thêm GitHub Token", "Fine-grained tokens", "Only select repositories", "Pull requests: Read-only", "Contents: Read-only", "Cần URL public", "managing-your-personal-access-tokens"]) assert.ok(html.includes(text), text);
 });

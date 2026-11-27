@@ -255,9 +255,11 @@ function renderGithub() {
     [github.groupConfigured, "Group SeaTalk nhận alert đã cấu hình", "Thiếu GITHUB_ALERT_SEATALK_GROUP_ID."],
     [github.seatalkConfigured, "Bot SeaTalk GitHub PR riêng đã cấu hình", "Thiếu cấu hình bot GitHub PR: GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN."],
   ];
-  $("#githubWebhookSetup").hidden = !github.webhookConfigured;
-  $("#githubWebhookAddress").hidden = !github.webhookConfigured;
-  $("#githubPollingSetup").hidden = Boolean(github.webhookConfigured);
+  $("#githubWebhookSetup").hidden = false;
+  $("#githubWebhookBadge").textContent = github.webhookConfigured ? "Đang bật" : "Chưa bật";
+  $("#githubPollingBadge").textContent = github.pollingConfigured ? "Đang bật" : "Chưa bật";
+  $("#githubWebhookAddress").hidden = false;
+  $("#githubPollingSetup").hidden = false;
   const pollStatus = github.polling?.error || "";
   const nextPoll = github.polling?.nextPollAt ? `Lần poll tiếp theo: ${formatDate(github.polling.nextPollAt)}` : "";
   $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")

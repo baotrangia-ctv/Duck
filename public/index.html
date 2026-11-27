@@ -253,26 +253,32 @@
             <ul class="github-status-list" id="githubStatusList"></ul>
           </div>
 
-          <div class="side-card setup-card" id="githubWebhookSetup" hidden>
+          <div class="side-card setup-card" id="githubWebhookSetup">
             <p class="section-kicker">QUICK SETUP</p>
-            <h3>Thêm webhook trên GitHub</h3>
+            <h3>Thêm Webhook trên GitHub</h3>
+            <span class="preview-pill" id="githubWebhookBadge">Chưa bật</span>
             <ol class="setup-list">
               <li><span>01</span><div>Đăng ký repo ở bảng bên trái.</div></li>
               <li><span>02</span><div>Trên GitHub: <strong>Settings → Webhooks → Add webhook</strong> (cần quyền admin repo).</div></li>
               <li><span>03</span><div>Dán Payload URL, chọn Content type <strong>application/json</strong>, nhập Secret bằng giá trị <code>GITHUB_WEBHOOK_SECRET</code>.</div></li>
               <li><span>04</span><div>Chọn <strong>Let me select individual events → Pull requests</strong>, lưu lại. GitHub gửi ping để kiểm tra.</div></li>
             </ol>
+            <p class="intro-copy">Cần URL public nhận được request từ GitHub; nếu gateway chặn, dùng GitHub Token bên dưới.</p>
             <a class="docs-link" href="https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks" target="_blank" rel="noreferrer">Mở tài liệu GitHub <span>↗</span></a>
           </div>
           <div class="side-card setup-card" id="githubPollingSetup">
             <p class="section-kicker">QUICK SETUP</p>
-            <h3>Theo dõi bằng polling</h3>
+            <h3>Thêm GitHub Token</h3>
+            <span class="preview-pill" id="githubPollingBadge">Chưa bật</span>
             <ol class="setup-list">
-              <li><span>01</span><div>Tạo PAT GitHub, đặt <code>GITHUB_TOKEN</code> trên server.</div></li>
-              <li><span>02</span><div>Cấp quyền đọc Pull requests và Contents; với fine-grained PAT, chọn từng repo cần theo dõi.</div></li>
-              <li><span>03</span><div>Đăng ký repo bên trái hoặc đặt <code>GITHUB_WATCH_REPOS</code>.</div></li>
-              <li><span>04</span><div>Đợi lần poll đầu tạo baseline (không gửi alert cũ). Sau đó kiểm tra mỗi 30 giây mặc định.</div></li>
+              <li><span>01</span><div>GitHub → Settings → Developer settings → Personal access tokens → <strong>Fine-grained tokens</strong> → Generate new token.</div></li>
+              <li><span>02</span><div>Resource owner: tài khoản hoặc organization sở hữu repo (org có thể cần admin duyệt token).</div></li>
+              <li><span>03</span><div>Repository access: <strong>Only select repositories</strong> (chọn repo cần theo dõi) hoặc <strong>All repositories</strong>.</div></li>
+              <li><span>04</span><div>Permissions → Repository: <strong>Pull requests: Read-only</strong>, <strong>Contents: Read-only</strong> (Metadata tự có).</div></li>
+              <li><span>05</span><div>Đặt ngày hết hạn, lưu token vào <code>GITHUB_TOKEN</code> trên server rồi deploy/restart.</div></li>
+              <li><span>06</span><div>Đăng ký repo ở bảng bên trái; đợi “Lần poll gần nhất” (baseline) trước khi test.</div></li>
             </ol>
+            <a class="docs-link" href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noreferrer">Mở tài liệu GitHub <span>↗</span></a>
           </div>
         </aside>
       </main>
