@@ -1825,6 +1825,7 @@ const server = createServer(async (request, response) => {
   sendJson(response, 405, { ok: false, error: "Method không được hỗ trợ" });
 });
 
+let shuttingDown = false;
 server.listen(port, host, async () => {
   console.log(`[Craftland] Duck SeaTalk inbox: http://localhost:${port}`);
   console.log(`Server bind: ${host}:${port}`);
@@ -1833,10 +1834,15 @@ server.listen(port, host, async () => {
   if (process.env.GITHUB_WEBHOOK_SECRET) console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
   await githubRegistry.ensureLoaded?.();
   githubWatcher.publishRepos();
-  githubPoller.start();
+  if (!shuttingDown) githubPoller.start();
 });
 
-process.on("SIGINT", () => {
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+function shutdown() {
+  shuttingDown = true;
   githubPoller.stop();
+  githubWatcher.stop();
   server.close(() => process.exit(0));
-});
+}

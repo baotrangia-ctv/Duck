@@ -67,7 +67,9 @@ README/source mismatch in [gotchas](gotchas.md).
 | src/access-control.js | No project modules | Pure route-role table, loopback and same-origin checks |
 | src/github-poller.js | github-webhook.js, node:fs, node:path | Injected GitHub REST polling, scheduler, cursor persistence and rate-limit state |
 | src/github-watch.js | github-webhook.js | Shared alert queue/dedupe, webhook verification, bounded events and dedicated SeaTalk delivery |
-| src/github-repos.js | github-webhook.js, node:fs | Atomic registry merged with immutable configured seeds |
+| src/github-repos.js | github-sheets.js, github-webhook.js, node:fs | Sheet registry, or atomic file fallback, merged with immutable seeds |
+| src/github-sheets.js | sheets-client.js, github-webhook.js | Dedicated A:E registry and changed-head persistence through shared transport/queue |
+| src/github-card.js | none | Sanitized concise cards, restricted redirect URLs |
 | src/seatalk.js | deadline-status.js | SeaTalk API client and outbound card/text builders |
 | src/thread-sessions.js | No project modules | Pure session/task/clarification model and message-based routing |
 | src/confirmation-auth.js | No project modules | Identity normalization and authorization predicates |
@@ -90,9 +92,9 @@ acknowledgement handler re-reads the row and changes TODO to IN PROGRESS with a 
 
 | State | Key / content | Creation and cleanup | Restart consequence |
 |---|---|---|---|
-| GitHub poll state | repoKey → initialized, etag, prs number→headSha, lastPollAt, lastError, truncated | Atomic temp+rename after each repo at GITHUB_POLL_STATE_PATH; unreadable file blocks polling | Restores baseline/heads; missing file silently baselines again |
-| GitHub poll scheduler | Single injected timeout; running, invalidToken, pausedUntil, nextPollAt | First tick ~10s, later default 120s ticks; no concurrent cycles, sequential repos; SIGINT calls stop | Pause and invalid-token latch reset |
-| GitHub watcher | Last 100 events, 1000 delivery IDs, 2000 alert IDs, in-flight promise per alert | Both modes share delivery; failure releases ID, pending duplicate waits for success | Events and dedupe are lost; at-least-once repeats remain possible |
+| GitHub poll state | repoKey → initialized, etag, prs number→headSha, lastPollAt, lastError, truncated | Changed heads/initialized in GitHubRepos D:E; atomic file fallback without Sheet; failed reads block polling | Restores Sheet baseline/heads across ZIPs; missing local file silently baselines again |
+| GitHub poll scheduler | Single injected timeout; running, invalidToken, pausedUntil, nextPollAt | First tick ~10s, later default 30s ticks; no concurrent cycles, sequential repos; SIGINT/SIGTERM call stop | Pause and invalid-token latch reset |
+| GitHub watcher | Last 100 events, 1000 delivery IDs, 2000 alert IDs, in-flight promise per alert | Both modes share delivery; one event per pending alert, bounded backoff and terminal head advancement | Events and dedupe are lost; at-least-once repeats remain possible |
 | messages | Array keyed for duplicate search by (bot, record.id); id is event_id, parsed messageId, or a local synthetic ID. Records hold parsed data, raw payload, and processing state. | addMessage prepends newest first; capped at 100 per bot in server and live dashboard. DELETE /api/messages empties only this array. | Dashboard history and dedupe records are lost. |
 | feedbackDrafts | draftId → original sender identity, fields, source record, card ID, queue and state | Created for each nonempty feedback message; expires after 24 h, or 10 min after a write; message/click activity prunes and releases source references; history clear does not remove drafts | Unconfirmed cards cannot be resumed; written state and click idempotence are process-local |
 | clients | Set of open SSE response objects | Added by handleStream; removed on response close or auth recheck | Browser reconnects and receives a fresh snapshot. |
@@ -222,3 +224,10 @@ Sheets; seed-only heads therefore remain process-local. Existing registered seed
 With no spreadsheet configured, both atomic local files remain available for development.
 Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
 head writes, retry, cap and restart persistence; no deployed Google access is verified.
+
+GitHub detection feeds the watcher's single-entry retry queue. Its injectable timer serves both
+polling and webhook-only mode; completion/give-up advances the poller's heads and queued Sheet
+persistence. Unconfigured sends bypass queuing and silently advance baselines. `github-card.js`
+owns bounded, neutralized card text and HTTPS github.com redirect links; the watcher remembers
+API-level button rejection and sends plain-link fallback cards until restart. SIGINT/SIGTERM
+stop both schedulers. Retry/event history remains in memory.

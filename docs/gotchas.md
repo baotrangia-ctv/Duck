@@ -426,3 +426,13 @@ commits in an updated card and reports that form in API/dashboard. SeaTalk error
 and code; rejection logs contain only numeric diagnostics. Offline github-card tests exercise
 exact JSON, unsafe URLs, sanitization/lengths, fallback gates/memory and test-alert reporting.
 Use **Gửi alert thử** only when a real-group check is authorized to verify client button behavior.
+
+## GitHub retry and shutdown limits
+
+Each pending alert reuses one event, with attempts and lastAttemptAt updated. Backoff is 30 s,
+1 m, 2 m, 5 m, then 10 m; at 20 attempts or 24 hours the event is given_up and advances its head.
+Webhook-only sends also have an injected retry timer. Queues/backoff are process-local, so restart
+resets retry limits; only registrations and heads are durable. Missing sending configuration
+advances polling heads without queuing old changes. Removing a repo cancels its retry entries.
+SIGINT/SIGTERM stop poll/retry timers, including while startup is awaiting Sheet load. Safe event
+errors expose HTTP status and numeric SeaTalk code, never exception bodies or tokens.

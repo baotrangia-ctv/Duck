@@ -7,6 +7,14 @@ import {
 
 import { buildGithubPrAlertMessage } from "./github-card.js";
 
+function safeSeaTalkFailure(error) {
+  const status = Number(error?.httpStatus), code = Number(error?.code);
+  if (Number.isInteger(status) && status >= 100 && status <= 599) {
+    return `SeaTalk từ chối tin nhắn (HTTP ${status}${error.code !== undefined && error.code !== null && Number.isFinite(code) ? `, code ${code}` : ""})`;
+  }
+  return "Không kết nối được SeaTalk";
+}
+
 function header(headers, name) {
   const raw = headers?.[name.toLowerCase()];
   return Array.isArray(raw) ? String(raw[0] || "") : String(raw || "");
@@ -21,14 +29,20 @@ function createGithubWatcher({
   log = console,
   maxEvents = 100,
   now = () => new Date(),
+  setTimer = setTimeout,
+  clearTimer = clearTimeout,
 } = {}) {
   const events = [];
   const deliveries = createRecentSet(1000);
   const alerts = createRecentSet(2000);
   const lastDelivery = new Map();
   const pending = new Map();
+  const retries = new Map();
+  const abandoned = createRecentSet(2000);
   let poller;
   let buttonsRejected = false;
+  let retryTimer;
+  let stopped = false;
   let sequence = 0;
 
   function status() {
@@ -40,6 +54,7 @@ function createGithubWatcher({
       seatalkConfigured: Boolean(seatalk?.isConfigured?.()),
       registryError: registry.loadError || "",
       registryStorage: registry.storage || "file local",
+      alertWarning: canSend() ? "" : "Chưa cấu hình gửi alert",
       repos: registry.list().map((entry) => ({ ...entry, ...poller?.repoStatus(entry.repo), lastDeliveryAt: lastDelivery.get(repoKey(entry.repo)) || null })),
     };
   }
@@ -81,36 +96,74 @@ function createGithubWatcher({
     }
   }
 
+  function canSend() { return Boolean(groupId && seatalk?.isConfigured?.()); }
+
+  function scheduleRetry() {
+    clearTimer(retryTimer);
+    retryTimer = null;
+    if (stopped) return;
+    const due = [...retries.values()].filter((item) => !pending.has(item.alert.id)).map((item) => item.nextAttemptAt);
+    if (!due.length) return;
+    retryTimer = setTimer(() => retryAlerts(), Math.max(0, Math.min(...due) - now().getTime()));
+    retryTimer?.unref?.();
+  }
+
+  async function finishAlert(record, alert, status) {
+    retries.delete(alert.id);
+    alerts.add(alert.id);
+    if (status === "given_up") abandoned.add(alert.id);
+    updateEvent(record, { alertStatus: status, nextAttemptAt: null,
+      ...(status === "given_up" ? { alertError: "Bỏ qua sau nhiều lần gửi lỗi" } : {}) });
+    await poller?.advanceAlert?.(alert);
+    return true;
+  }
+
   async function deliverAlert(record, alert) {
-    if (!groupId || !seatalk?.isConfigured?.()) {
-      alerts.delete(alert.id);
+    if (!canSend()) {
       updateEvent(record, {
-        alertStatus: "not_configured",
         alertError: !groupId ? "Chưa cấu hình GITHUB_ALERT_SEATALK_GROUP_ID." : "Chưa cấu hình GITHUB_SEATALK_APP_ID/GITHUB_SEATALK_APP_SECRET hoặc GITHUB_SEATALK_ACCESS_TOKEN cho bot GitHub PR.",
       });
-      return false;
+      return finishAlert(record, alert, "not_configured");
     }
-    updateEvent(record, { alertStatus: "sending", alertError: "" });
+    const item = retries.get(alert.id);
+    if (item && (record.attempts >= 20 || now().getTime() - item.createdAt >= 86400000)) {
+      return finishAlert(record, alert, "given_up");
+    }
+    if (item && item.nextAttemptAt > now().getTime()) return false;
+    const retry = item || { record, alert, createdAt: now().getTime(), nextAttemptAt: 0 };
+    retries.set(alert.id, retry);
+    updateEvent(record, { alertStatus: "sending", alertError: "", attempts: (record.attempts || 0) + 1,
+      lastAttemptAt: now().toISOString(), nextAttemptAt: null });
     try {
       const { result, form } = await sendAlert(alert);
-      updateEvent(record, { alertStatus: "sent", alertMessageId: result?.message_id || null, alertForm: form });
-      return true;
+      updateEvent(record, { alertMessageId: result?.message_id || null, alertForm: form });
+      return finishAlert(record, alert, "sent");
     } catch (error) {
-      // Allow a manual GitHub redelivery to retry a failed alert.
-      alerts.delete(alert.id);
       deliveries.delete(record.deliveryId);
-      updateEvent(record, { alertStatus: "failed", alertError: "Gửi alert SeaTalk thất bại." });
-      log.error?.("GitHub PR alert failed.");
+      updateEvent(record, { alertStatus: "failed", alertError: safeSeaTalkFailure(error) });
+      log.error?.("GitHub PR alert failed.", safeSeaTalkFailure(error));
+      if (record.attempts >= 20 || now().getTime() - retry.createdAt >= 86400000) return finishAlert(record, alert, "given_up");
+      const delay = [30000, 60000, 120000, 300000][record.attempts - 1] || 600000;
+      retry.nextAttemptAt = Math.min(now().getTime() + delay, retry.createdAt + 86400000);
+      updateEvent(record, { nextAttemptAt: new Date(retry.nextAttemptAt).toISOString() });
       return false;
     }
   }
 
+  async function retryAlerts() {
+    try {
+      for (const { record, alert } of [...retries.values()]) {
+        if (stopped) break;
+        await queueAlert(record, alert);
+      }
+    } finally { scheduleRetry(); }
+  }
+
   function queueAlert(record, alert) {
     const existing = pending.get(alert.id);
-    if (existing) return existing.then((sent) => sent ? duplicate(record) : queueAlert(record, alert));
-    if (alerts.has(alert.id)) return Promise.resolve(duplicate(record));
-    alerts.add(alert.id);
-    const done = deliverAlert(record, alert).finally(() => pending.delete(alert.id));
+    if (existing) return existing;
+    if (alerts.has(alert.id)) return Promise.resolve(record.alertStatus === "given_up" ? true : duplicate(record));
+    const done = deliverAlert(record, alert).finally(() => { pending.delete(alert.id); scheduleRetry(); });
     pending.set(alert.id, done);
     return done;
   }
@@ -121,6 +174,10 @@ function createGithubWatcher({
   }
 
   async function recordAlert(alert, source = "poll") {
+    if (abandoned.has(alert.id)) return true;
+    if (pending.has(alert.id)) return pending.get(alert.id);
+    const retry = retries.get(alert.id);
+    if (retry) return queueAlert(retry.record, retry.alert);
     const record = addEvent({
       ...alert, id: `gh-${now().getTime()}-${++sequence}`, receivedAt: now().toISOString(),
       source, event: "pull_request", action: alert.type === "PR_UPDATED" ? "synchronize" : "opened",
@@ -182,6 +239,11 @@ function createGithubWatcher({
     if (result.reason === "unregistered_repo" || result.reason === "missing_repository" || result.reason === "no_repository") {
       return reply(httpStatus, { ok: true, status: result.status, reason: result.reason });
     }
+    const retry = result.alert && retries.get(result.alert.id);
+    if (retry) {
+      return reply(200, { ok: true, status: "accepted", alert: result.alert.type }, { done: queueAlert(retry.record, retry.alert) });
+    }
+    if (result.alert && pending.has(result.alert.id)) return reply(200, { ok: true, status: "accepted", alert: result.alert.type }, { done: pending.get(result.alert.id) });
     addEvent(record);
     if (!result.alert) return reply(httpStatus, { ok: true, status: result.status, reason: result.reason });
     if (alerts.has(result.alert.id) && !pending.has(result.alert.id)) {
@@ -209,6 +271,12 @@ function createGithubWatcher({
   async function removeRepo(repo) {
     const result = await registry.remove(repo);
     if (result.ok) {
+      for (const [id, retry] of retries) {
+        if (repoKey(retry.alert.repo) !== repoKey(result.repo.repo)) continue;
+        retries.delete(id);
+        updateEvent(retry.record, { alertStatus: "ignored", alertError: "Repo đã được gỡ theo dõi.", nextAttemptAt: null });
+      }
+      scheduleRetry();
       lastDelivery.delete(repoKey(result.repo.repo));
       await poller?.resetRepo(result.repo.repo);
     }
@@ -228,11 +296,13 @@ function createGithubWatcher({
       });
       return { ok: true, alertForm: form };
     } catch (error) {
-      return { ok: false, status: 502, error: "Gửi alert thử thất bại." };
+      return { ok: false, status: 502, error: safeSeaTalkFailure(error) };
     }
   }
 
-  return { addRepo, handleDelivery, recordAlert, removeRepo, sendTestAlert, snapshot, status,
+  return { addRepo, handleDelivery, recordAlert, removeRepo, sendTestAlert, snapshot, status, canSend, retryAlerts,
+    hasPendingAlert: (id) => retries.has(id) || pending.has(id),
+    stop() { stopped = true; clearTimer(retryTimer); },
     attachPoller(value) { poller = value; }, publishRepos };
 }
 

@@ -211,7 +211,7 @@ function render() {
 const githubTypeLabels = { PR_OPENED: "PR mới", PR_REOPENED: "PR mở lại", PR_UPDATED: "Commit mới" };
 const githubStatusLabels = { accepted: "Đã nhận", ignored: "Bỏ qua", ping: "Ping" };
 const githubReasonLabels = { unhandled_event: "event không theo dõi", unhandled_action: "action không theo dõi", missing_pull_request: "thiếu thông tin PR" };
-const githubAlertLabels = { none: "—", queued: "Đang chờ", sending: "Đang gửi", sent: "Đã gửi", failed: "Gửi lỗi", duplicate: "Trùng, không gửi lại", not_configured: "Chưa cấu hình" };
+const githubAlertLabels = { none: "—", ignored: "Bỏ qua", queued: "Đang chờ", sending: "Đang gửi", sent: "Đã gửi", failed: "Gửi lỗi", given_up: "Bỏ qua sau nhiều lần gửi lỗi", duplicate: "Trùng, không gửi lại", not_configured: "Chưa cấu hình" };
 
 function githubEventLabel(item) {
   if (item.alertType) return githubTypeLabels[item.alertType] || item.alertType;
@@ -262,6 +262,7 @@ function renderGithub() {
   const nextPoll = github.polling?.nextPollAt ? `Lần poll tiếp theo: ${formatDate(github.polling.nextPollAt)}` : "";
   $("#githubStatusList").innerHTML = checks.map(([ok, good, bad]) => `<li data-ok="${ok ? "true" : "false"}">${ok ? "✓" : "!"} ${escapeHtml(ok ? good : bad)}</li>`).join("")
     + (github.polling?.budgetWarning ? `<li data-ok="false">! ${escapeHtml(github.polling.budgetWarning)}</li>` : "")
+    + (github.alertWarning ? `<li data-ok="false">! ${escapeHtml(github.alertWarning)}</li>` : "")
     + (nextPoll ? `<li>${escapeHtml(nextPoll)}</li>` : "")
     + (pollStatus ? `<li data-ok="false">! ${escapeHtml(pollStatus)}</li>` : "")
     + `<li>${escapeHtml(github.registryStorage || "file local")}</li>`
@@ -274,7 +275,9 @@ function renderGithub() {
     const pr = item.number ? `#${item.number}${item.title ? ` ${item.title}` : ""}` : "—";
     const prCell = url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(pr)}</a>` : escapeHtml(pr);
     const error = item.alertError ? `<span class="github-alert-error">${escapeHtml(item.alertError)}</span>` : "";
-    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(`${githubEventLabel(item)} · ${item.source === "poll" ? "polling" : "webhook"}`)}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${error}</td></tr>`;
+    const attempts = item.attempts ? `<span class="github-repo-meta">${escapeHtml(`${item.attempts} lần thử · ${formatDate(item.lastAttemptAt)}`)}</span>` : "";
+    const form = item.alertForm ? `<span class="github-repo-meta">${item.alertForm === "fallback" ? "Không có nút (fallback)" : "Có nút mở liên kết"}</span>` : "";
+    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(`${githubEventLabel(item)} · ${item.source === "poll" ? "polling" : "webhook"}`)}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${attempts}${form}${error}</td></tr>`;
   }).join("");
 }
 

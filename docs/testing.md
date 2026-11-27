@@ -139,34 +139,22 @@ seed controls, poll times/errors and escaping. Packaging fixtures verify polling
 and missing detector/group/SeaTalk rejection. Real GitHub permissions/responses, Demo System outbound
 HTTPS and actual SeaTalk group delivery remain unverified by offline checks.
 
-## Durable GitHub registry
+## GitHub durability, cards and retries
 
-When GITHUB_REPOS_SPREADSHEET_ID (default Tasks spreadsheet ID) is present, create the
-GITHUB_REPOS_SHEET_NAME tab (default GitHubRepos) manually. A:E headers are `Repo | Added By |
-Added At | PR Heads | Last Poll At`. The shared service account needs Editor. No headers are
-written, and Tasks/Feedback columns and write flags are independent.
-The Sheet loads before polling, replaces local files as source of truth, and read/validation
-failures block polling and all writes until a later read succeeds. Registrations append; removal
-clears and rewrites only A2:E through the shared client queue. Failed rewrites keep the desired
-block in memory for retry. PR heads update only D:E when initialized/heads change, with pending
-writes retried after failures. Last Poll At in Sheets records the last changed-state write,
-while dashboard poll timestamps remain current. JSON is below 40000 characters; oldest PR
-numbers are dropped with a truncated flag. Seeds merge read-only and are never inserted into
-Sheets; seed-only heads therefore remain process-local. Existing registered seed rows retain heads.
-With no spreadsheet configured, both atomic local files remain available for development.
-Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
-head writes, retry, cap and restart persistence; no deployed Google access is verified.
+- `github-sheets.test.js`: injected Sheets transport checks startup load ordering, fail-closed
+  malformed/failed reads, append/removal, queued writes, D:E change-only updates, retained dirty
+  state, restart persistence, read-only seeds and the 40000-character cap. File fallback is covered
+  by `github-poller.test.js`. No real Google access is performed.
+- `github-card.test.js`: exact opened/reopened/updated JSON, drafts, force pushes, missing commits,
+  bounded and neutralized text, URL restrictions, API-rejection fallback/memory, no fallback for
+  network/5xx errors, test-alert form reporting, SeaTalk error properties.
+- `github-retries.test.js`: fake clock/timers check a single event per pending alert, every backoff
+  step, 20-attempt and 24-hour cutoffs, recovery and safe diagnostics, cancellation and concurrency.
+- `github-poller.test.js`: persisted advancement on retry completion/give-up, no backlog or compares
+  while unconfigured, budget warning and both signal handlers executed in VM with offline fakes.
+- `github-server.test.js`: loopback fake SeaTalk verifies the test-alert API reports the delivered
+  form and sends an updated sample card. No real service credentials are used.
 
-## GitHub concise cards and redirect fallback
-
-PR cards use one title (100 chars), one format-1 description (1000 chars), and two redirect
-buttons restricted to HTTPS github.com URLs. GitHub text is collapsed and markdown controls
-neutralized; PR titles cap at 120 and commit first lines at 72, with five commit lines maximum.
-Only bold is relied upon. The redirect schema is UNVERIFIED against the live SeaTalk platform.
-An HTTP 2xx/4xx response with nonzero SeaTalk code triggers one immediate retry without buttons,
-with a plain PR URL. Rejection is remembered until restart. Network and 5xx errors never trigger
-this fallback. Events record alertForm (`buttons` or `fallback`); test-alert sends two sample
-commits in an updated card and reports that form in API/dashboard. SeaTalk errors carry status
-and code; rejection logs contain only numeric diagnostics. Offline github-card tests exercise
-exact JSON, unsafe URLs, sanitization/lengths, fallback gates/memory and test-alert reporting.
-Use **Gửi alert thử** only when a real-group check is authorized to verify client button behavior.
+Live SeaTalk redirect schema/client behavior (use Gửi alert thử), GitHub response semantics/lag,
+Demo System outbound access and deployed Google writes remain unverified. DOM fakes verify
+content/SSE behavior; browser layout is a manual check.

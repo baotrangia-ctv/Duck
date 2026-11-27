@@ -151,7 +151,8 @@ test("missing group configuration and send failures are visible and allow a late
   const redelivery = failing.deliver(prPayload(), { delivery: "retry" });
   assert.notEqual(redelivery.body.status, "duplicate");
   await redelivery.done;
-  assert.equal(failing.watcher.snapshot().events.length, 2);
+  assert.equal(failing.watcher.snapshot().events.length, 1);
+  assert.equal(failing.watcher.snapshot().events[0].attempts, 1);
 });
 
 test("registry persists repos atomically, rejects duplicates and refuses to overwrite unreadable files", () => {

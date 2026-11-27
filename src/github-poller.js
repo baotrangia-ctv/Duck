@@ -170,13 +170,18 @@ function createGithubPoller({
       for (const pr of prs) {
         const number = String(pr.number);
         const previous = entry.prs[number];
-        if (!entry.initialized || previous === pr.head.sha) {
+        if (!entry.initialized || previous === pr.head.sha || watcher.canSend?.() === false) {
           entry.prs[number] = pr.head.sha;
           continue;
         }
         const { alert } = classifyGithubDelivery({ event: "pull_request", isRegistered: () => true,
           payload: { repository: { full_name: repo }, number: pr.number, pull_request: pr,
             action: previous ? "synchronize" : "opened", before: previous } });
+        if (watcher.hasPendingAlert?.(alert.id)) {
+          if (await watcher.recordAlert(alert, "poll")) entry.prs[number] = pr.head.sha;
+          else allSent = false;
+          continue;
+        }
         if (previous) {
           const compared = await request(`repos/${repo}/compare/${encodeURIComponent(previous)}...${encodeURIComponent(pr.head.sha)}`, { allow404: true });
           const comparison = compared.status === 404 ? null : await readJson(compared);
@@ -266,6 +271,16 @@ function createGithubPoller({
   }
   function stop() { started = false; clearTimer(timer); nextPollAt = null; }
   return { enabled, start, stop, cycle, status, repoStatus, checkRepo,
+    async advanceAlert(alert) {
+      const entry = states[repoKey(alert.repo)];
+      if (!entry?.initialized || !alert.headSha || !registry.has(alert.repo)) return;
+      const previous = entry.prs[alert.number];
+      if (previous !== alert.beforeSha && previous !== undefined) return;
+      entry.prs[alert.number] = alert.headSha;
+      entry.etag = null;
+      await persist();
+      watcher.publishRepos();
+    },
     resetRepo(repo) { delete states[repoKey(repo)]; return persist(); },
   };
 }

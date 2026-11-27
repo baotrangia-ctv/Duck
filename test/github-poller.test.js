@@ -130,25 +130,48 @@ test("pagination stops at three pages and truncation preserves unseen cursors", 
   assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[9], sha("a"));
 });
 
-for (const failure of ["send", "not_configured"]) {
-  test(`${failure} keeps old SHA, clears ETag, retries then sends no duplicates`, async (t) => {
-    const path = withTemp(t), s = setup({ path });
-    s.respond(reply([pr()])); await s.poller.cycle();
-    if (failure === "send") s.fail(true); else s.configured(false);
-    const changed = () => s.respond(reply([pr(1, "b")], 200, { etag: '"new"' }), reply({ status: "ahead", commits: [] }));
-    changed(); await s.poller.cycle();
-    assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[1], sha("a"));
-    assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].etag, null);
-    assert.equal(s.watcher.snapshot().events[0].alertStatus, failure === "send" ? "failed" : "not_configured");
-    s.fail(false); s.configured(true);
-    changed(); await s.poller.cycle();
-    assert.equal(s.sent.length, 1);
-    assert.equal(s.calls.at(-2).config.headers["If-None-Match"], undefined);
-    s.respond(reply([pr(1, "b")])); await s.poller.cycle();
-    assert.equal(s.sent.length, 1);
-    assert.doesNotMatch(JSON.stringify([s.watcher.snapshot(), s.packets, s.logs]), new RegExp(TOKEN));
-  });
-}
+test("failed send retains one event, backs off, then advances stored heads on recovery", async (t) => {
+  const path = withTemp(t), s = setup({ path });
+  s.respond(reply([pr()])); await s.poller.cycle();
+  s.fail(true);
+  s.respond(reply([pr(1, "b")]), reply({ status: "ahead", commits: [] })); await s.poller.cycle();
+  const event = s.watcher.snapshot().events[0], id = event.id;
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[1], sha("a"));
+  assert.equal(event.attempts, 1);
+  s.respond(reply([pr(1, "b")])); await s.poller.cycle();
+  assert.equal(event.attempts, 1);
+  s.advance(30000); s.fail(false);
+  await s.watcher.retryAlerts();
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[1], sha("b"));
+  s.respond(reply([pr(1, "b")])); await s.poller.cycle();
+  assert.equal(s.sent.length, 1);
+  assert.equal(s.watcher.snapshot().events.length, 1);
+  assert.equal(event.id, id); assert.equal(event.attempts, 2); assert.equal(event.alertStatus, "sent");
+  assert.doesNotMatch(JSON.stringify([s.watcher.snapshot(), s.packets, s.logs]), new RegExp(TOKEN));
+});
+
+test("give-up advances the persisted head even without another GitHub poll", async (t) => {
+  const path = withTemp(t), s = setup({ path });
+  s.respond(reply([pr()])); await s.poller.cycle(); s.fail(true);
+  s.respond(reply([pr(1, "b")]), reply({ status: "ahead", commits: [] })); await s.poller.cycle();
+  s.advance(86400000); await s.watcher.retryAlerts();
+  assert.equal(s.watcher.snapshot().events[0].alertStatus, "given_up");
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[1], sha("b"));
+});
+
+test("unconfigured sends baseline and advance without compare calls, events or recovery backlog", async (t) => {
+  const path = withTemp(t), s = setup({ path }); s.configured(false);
+  s.respond(reply([pr()])); await s.poller.cycle();
+  s.respond(reply([pr(1, "b"), pr(2)])); await s.poller.cycle();
+  assert.equal(s.calls.length, 2);
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).repos["o/r"].prs[1], sha("b"));
+  assert.equal(s.watcher.snapshot().events.length, 0);
+  assert.equal(s.watcher.status().alertWarning, "Chưa cấu hình gửi alert");
+  s.configured(true); s.respond(reply([pr(1, "b"), pr(2)])); await s.poller.cycle();
+  assert.equal(s.sent.length, 0);
+  s.respond(reply([pr(1, "c"), pr(2)]), reply({ status: "ahead", commits: [] })); await s.poller.cycle();
+  assert.equal(s.sent.length, 1);
+});
 
 test("webhook and polling share successful and in-flight alert dedupe", async () => {
   const s = setup(); s.respond(reply([])); await s.poller.cycle();
@@ -158,8 +181,9 @@ test("webhook and polling share successful and in-flight alert dedupe", async ()
     "x-github-delivery": "one", "x-hub-signature-256": `sha256=${createHmac("sha256", "fake-secret").update(rawBody).digest("hex")}` } });
   s.respond(reply([pr()])); await s.poller.cycle(); await result.done;
   assert.equal(s.sent.length, 1);
-  assert.equal(s.watcher.snapshot().events[0].alertStatus, "duplicate");
-  assert.equal(s.watcher.snapshot().events[1].source, "webhook");
+  assert.equal(s.watcher.snapshot().events[0].alertStatus, "sent");
+  assert.equal(s.watcher.snapshot().events[0].source, "webhook");
+  assert.equal(s.watcher.snapshot().events.length, 1);
 });
 
 test("401 invalidates token, halts all repos and scheduled polling until restart", async () => {
@@ -298,7 +322,7 @@ test("re-registering a removed repo creates a fresh silent baseline", async () =
   assert.equal(s.sent.length, 0);
 });
 
-test("server wiring selects modes, awaits registration checks and stops injected scheduler on SIGINT", async () => {
+test("server wiring selects modes, awaits registration checks and stops injected scheduler on SIGINT and SIGTERM", async () => {
   const source = readFileSync("server.js", "utf8");
   const wiring = source.slice(source.indexOf("// GitHub PR alerts use"), source.indexOf("const maxMessages ="));
   const route = source.slice(source.indexOf('  if ((request.method === "POST" || request.method === "DELETE") && pathname === "/api/github/repos")'), source.indexOf('  if (request.method === "POST" && pathname === "/api/github/test-alert")'));
@@ -349,13 +373,15 @@ test("server wiring selects modes, awaits registration checks and stops injected
     }
     api.githubPoller.start();
     assert.equal(timers.length, enabled ? 1 : 0);
-    let onInterrupt;
+    const signals = new Map();
     runInNewContext(source.slice(source.indexOf('process.on("SIGINT"')), {
-      githubPoller: api.githubPoller,
-      process: { on: (_, handler) => { onInterrupt = handler; }, exit: (code) => assert.equal(code, 0) },
+      githubPoller: api.githubPoller, githubWatcher: api.githubWatcher,
+      process: { on: (signal, handler) => { signals.set(signal, handler); }, exit: (code) => assert.equal(code, 0) },
       server: { close: (done) => done() },
     });
-    onInterrupt();
+    assert.deepEqual([...signals.keys()], ["SIGINT", "SIGTERM"]);
+    signals.get("SIGINT")();
+    signals.get("SIGTERM")();
     assert.equal(api.githubPoller.status().nextPollAt, null);
     assert.equal(cleared[0], timers[0]);
     assert.doesNotMatch(JSON.stringify([logs, api.githubWatcher.snapshot()]), new RegExp(TOKEN));

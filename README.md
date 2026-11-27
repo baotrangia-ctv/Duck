@@ -252,4 +252,10 @@ Khi một repo đã đăng ký có **PR mới**, **PR được mở lại** ho�
 5. Đặt `GITHUB_WATCH_REPOS=owner/repo,team/another` để giữ danh sách qua deploy ZIP mới. Repo **từ cấu hình** không gỡ được trên dashboard. Đăng ký và trạng thái PR lưu trong Sheet nên giữ được qua deploy ZIP mới. Repo chỉ từ cấu hình không được ghi vào Sheet. Nếu chỉ dùng file local, cần giữ cả danh sách và `GITHUB_POLL_STATE_PATH` qua deploy. Sheet đọc lỗi sẽ dừng poll và tự thử lại; dashboard hiển thị nơi lưu và lỗi. Token hết hạn/401: thay token riêng tư và restart.
 6. **Webhook tùy chọn:** đặt `GITHUB_WEBHOOK_SECRET`, trên GitHub (quyền admin repo) vào **Settings → Webhooks → Add webhook**, Payload URL `https://<domain>/webhook/github`, Content type `application/json`, Secret đúng cấu hình, chọn **Pull requests**. Có thể chạy cùng polling; hai chế độ dùng chung bộ chống trùng trong một tiến trình.
 
-Webhook từ repo chưa đăng ký chỉ ghi log. Nếu SeaTalk lỗi, polling tự thử lại lần sau; webhook có thể dùng **Redeliver**. Lịch sử sự kiện/chống trùng nằm trong bộ nhớ nên restart có thể gửi lặp lại. Polling có thể bỏ lỡ PR mở rồi đóng giữa hai lần kiểm tra; tối đa 300 PR mở/repo và danh sách commit rút gọn. `GITHUB_API_BASE_URL` hỗ trợ GitHub Enterprise (ví dụ `https://host/api/v3`). Link dashboard chỉ cho phép `https://github.com/`.
+Webhook từ repo chưa đăng ký chỉ ghi log. Nếu SeaTalk lỗi, bot giữ một sự kiện và thử lại sau 30 giây, 1/2/5 phút rồi mỗi 10 phút; dừng sau 20 lần hoặc 24 giờ và bỏ qua head đó. Khi chưa cấu hình gửi, bot chỉ cập nhật trạng thái, không dồn alert cũ. Lịch sử sự kiện/chống trùng nằm trong bộ nhớ nên restart có thể gửi lặp lại. Polling có thể bỏ lỡ PR mở rồi đóng giữa hai lần kiểm tra; tối đa 300 PR mở/repo và danh sách commit rút gọn. `GITHUB_API_BASE_URL` hỗ trợ GitHub Enterprise (ví dụ `https://host/api/v3`). Link dashboard chỉ cho phép `https://github.com/`.
+
+Thẻ GitHub PR dùng nội dung ngắn và hai nút mở liên kết. Schema nút SeaTalk chưa được kiểm
+chứng thực tế: nếu API từ chối, bot gửi lại thẻ không có nút kèm link PR và giữ dạng này đến
+restart. **Gửi alert thử** gửi mẫu PR cập nhật hai commit, dashboard báo dạng có nút hay fallback.
+GitHub có thể cập nhật danh sách chậm vài giây đến khoảng một phút sau push; chu kỳ 30 giây
+không bảo đảm tổng độ trễ 30 giây. SIGINT/SIGTERM dừng cả poll và lịch thử gửi lại.

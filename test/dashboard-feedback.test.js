@@ -161,3 +161,29 @@ test("GitHub tab shows repos and escaped live PR events; only owners can change 
     assert.match(s.node("#githubEventBody").innerHTML, /Gửi lỗi.*SeaTalk down/);
   }
 });
+
+
+test("GitHub warnings, retry updates and delivered card form appear safely in the dashboard", async () => {
+  const s = setup({ hash: "#github" }); await new Promise((resolve) => setImmediate(resolve));
+  s.globals.stream.onmessage({ data: JSON.stringify({ type: "snapshot", messages: [], github: {
+    registryStorage: "Google Sheet · tab <custom>", registryError: "<read error>", alertWarning: "Chưa cấu hình gửi alert",
+    pollingConfigured: true, polling: { budgetWarning: "26 repo × 30 giây" },
+    repos: [{ repo: "o/r", stateWarning: "<write error>" }],
+    events: [{ id: "retry", alertType: "PR_UPDATED", alertStatus: "failed", attempts: 1 }],
+  } }) });
+  assert.match(s.node("#githubStatusList").innerHTML, /Google Sheet · tab &lt;custom&gt;/);
+  assert.match(s.node("#githubStatusList").innerHTML, /26 repo × 30 giây/);
+  assert.match(s.node("#githubStatusList").innerHTML, /Chưa cấu hình gửi alert/);
+  assert.match(s.node("#githubRepoList").innerHTML, /&lt;write error&gt;/);
+  s.globals.stream.onmessage({ data: JSON.stringify({ type: "github_event_update", id: "retry", event: {
+    id: "retry", alertType: "PR_UPDATED", alertStatus: "sent", attempts: 2, lastAttemptAt: "2026-11-27T00:01:00Z", alertForm: "fallback",
+  } }) });
+  assert.equal(s.api.state.github.events.length, 1);
+  assert.match(s.node("#githubEventBody").innerHTML, /2 lần thử/);
+  assert.match(s.node("#githubEventBody").innerHTML, /Không có nút \(fallback\)/);
+  for (const alertForm of ["buttons", "fallback"]) {
+    s.globals.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, alertForm }) });
+    await s.node("#githubTestButton").handlers.click();
+    assert.match(s.node("#githubRepoMessage").textContent, alertForm === "fallback" ? /không có nút/ : /có nút mở liên kết/);
+  }
+});

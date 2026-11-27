@@ -49,10 +49,10 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
 | GitHub | GITHUB_REPOS_SPREADSHEET_ID | TASKS_GOOGLE_SHEETS_SPREADSHEET_ID | For durable registry | Dedicated A:E tab using the shared service account; no Tasks/Feedback write flag |
 | GitHub | GITHUB_REPOS_SHEET_NAME | GitHubRepos | No | Create manually with Repo, Added By, Added At, PR Heads, Last Poll At headers |
-| GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
+| GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Local fallback only without a configured Sheet; resolved relative to repo root |
 | GitHub | GITHUB_TOKEN | empty | For polling mode | GitHub PAT; enables outbound polling independently of webhook mode; never exposed through status/events |
 | GitHub | GITHUB_POLL_INTERVAL_SECONDS | 30 | No | Clamped to 30–3600 seconds; first cycle after about 10 seconds |
-| GitHub | GITHUB_POLL_STATE_PATH | .data/github-poll-state.json | No | Atomic per-repo baseline, ETag, PR heads and poll health; preserve across deploys |
+| GitHub | GITHUB_POLL_STATE_PATH | .data/github-poll-state.json | No | Local fallback only without a configured Sheet; preserve across local redeploys |
 | GitHub | GITHUB_API_BASE_URL | https://api.github.com | No | REST API base, including Enterprise prefix such as https://host/api/v3; pagination stays within this prefix |
 | GitHub | GITHUB_WATCH_REPOS | empty | No | Comma-separated owner/name seeds merged with registry; dashboard cannot remove them |
 
