@@ -263,9 +263,11 @@
           </div>
 
           <div class="side-card setup-card" id="githubWebhookSetup">
-            <p class="section-kicker">QUICK SETUP</p>
+            <div class="github-setup-heading">
+              <p class="section-kicker">QUICK SETUP</p>
+              <span class="preview-pill" id="githubWebhookBadge">Chưa bật</span>
+            </div>
             <h3>Thêm Webhook trên GitHub</h3>
-            <span class="preview-pill" id="githubWebhookBadge">Chưa bật</span>
             <ol class="setup-list">
               <li><span>01</span><div>Đăng ký repo ở bảng bên trái.</div></li>
               <li><span>02</span><div>Trên GitHub: <strong>Settings → Webhooks → Add webhook</strong> (cần quyền admin repo).</div></li>
@@ -276,9 +278,11 @@
             <a class="docs-link" href="https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks" target="_blank" rel="noreferrer">Mở tài liệu GitHub <span>↗</span></a>
           </div>
           <div class="side-card setup-card" id="githubPollingSetup">
-            <p class="section-kicker">QUICK SETUP</p>
+            <div class="github-setup-heading">
+              <p class="section-kicker">QUICK SETUP</p>
+              <span class="preview-pill" id="githubPollingBadge">Chưa bật</span>
+            </div>
             <h3>Thêm GitHub Token</h3>
-            <span class="preview-pill" id="githubPollingBadge">Chưa bật</span>
             <ol class="setup-list">
               <li><span>01</span><div>GitHub → Settings → Developer settings → Personal access tokens → <strong>Fine-grained tokens</strong> → Generate new token.</div></li>
               <li><span>02</span><div>Resource owner: tài khoản hoặc organization sở hữu repo (org có thể cần admin duyệt token).</div></li>

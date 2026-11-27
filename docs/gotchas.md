@@ -464,3 +464,13 @@ and validated github.com commit/compare links; the source marker appears below t
 
 Test alert cards use the fixed text `Tin nhắn thử từ dashboard`. The requester email stays in
 server diagnostics and the owner-only test-alert response; it is never posted into the group.
+
+## GitHub registration returns 404 with a valid token
+
+Successful token authentication does not prove repository access. GitHub can return 404 for a
+private repo when a fine-grained token selects a different resource owner/repository, or its
+organization approval is pending. Check the exact owner/name, Resource owner, repository
+selection and approval status, then Pull requests/Contents read permissions. The dashboard
+configured badge only reports credential presence; it does not certify access to every repo.
+QUICK SETUP badges share a flex header with the kicker so inline badge padding cannot overlap
+the first instruction; the card title and steps remain separate blocks.

@@ -138,3 +138,8 @@ footer { padding: 0 0 28px; color: var(--muted-2); font-size: 11px; }footer span
 .github-commit { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 
 #githubGroupForm { margin-top: 18px; }
+
+.github-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.github-setup-heading .section-kicker { margin: 0; }
+.github-setup-heading .preview-pill { display: inline-flex; align-items: center; flex: 0 0 auto; line-height: 1.2; }
+.github-setup-heading + h3 { margin: 0 0 18px; }

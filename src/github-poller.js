@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { classifyGithubDelivery, normalizeRepoName, repoKey } from "./github-webhook.js";
 
 const INVALID_TOKEN = "GITHUB_TOKEN không hợp lệ hoặc đã hết hạn";
-const NO_ACCESS = "Không truy cập được repo (sai tên hoặc token chưa được cấp quyền)";
+const NO_ACCESS = "Không truy cập được repo (sai tên hoặc token chưa được cấp quyền). Với token fine-grained, kiểm tra Resource owner, danh sách repo được chọn và phê duyệt của organization.";
 
 function createGithubPoller({
   token = "", intervalSeconds = 30, path, apiBaseUrl = "https://api.github.com",
