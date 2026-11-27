@@ -242,7 +242,7 @@ test("webhook-only registration never writes an existing poll state file", async
   writeFileSync(path, original);
   const s = setup({ token: "", path });
   assert.equal((await s.watcher.addRepo("o/other")).ok, true);
-  assert.equal(s.watcher.removeRepo("o/other").ok, true);
+  assert.equal((await s.watcher.removeRepo("o/other")).ok, true);
   assert.equal(readFileSync(path, "utf8"), original);
 });
 
@@ -260,7 +260,7 @@ test("unreadable or malformed state is not overwritten and resumes only after re
 
 test("registration checks access and stores canonical names; seeds cannot be removed", async () => {
   const s = setup();
-  assert.equal(s.watcher.removeRepo("O/R").status, 400);
+  assert.equal((await s.watcher.removeRepo("O/R")).status, 400);
   assert.equal(s.registry.list()[0].fromConfig, true);
   s.respond(reply({ full_name: "Owner/Canonical" }));
   assert.equal((await s.watcher.addRepo("owner/canonical")).repo.repo, "Owner/Canonical");
@@ -291,7 +291,7 @@ test("upstream text cannot echo token into events or outbound cards", async () =
 test("re-registering a removed repo creates a fresh silent baseline", async () => {
   const registry = createGithubRepoRegistry(); registry.add("o/r");
   const s = setup({ registry }); s.respond(reply([pr()])); await s.poller.cycle();
-  assert.equal(s.watcher.removeRepo("o/r").ok, true);
+  assert.equal((await s.watcher.removeRepo("o/r")).ok, true);
   assert.equal(s.poller.repoStatus("o/r").initialized, false);
   s.respond(reply({ full_name: "o/r" })); assert.equal((await s.watcher.addRepo("o/r")).ok, true);
   s.respond(reply([pr(1, "b"), pr(2)])); await s.poller.cycle();
@@ -306,6 +306,7 @@ test("server wiring selects modes, awaits registration checks and stops injected
     const logs = [], timers = [], cleared = [], calls = [];
     let response = reply({ full_name: "Owner/Repo" });
     const globals = {
+      runtimeEnv: {}, googleTokenProvider: {}, GithubSheetsClient: class {},
       root: "/offline", resolve: (...parts) => parts.join("/"),
       process: { env: {
         ...(["webhook", "both"].includes(mode) ? { GITHUB_WEBHOOK_SECRET: "offline-secret" } : {}),

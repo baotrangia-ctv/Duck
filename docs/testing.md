@@ -138,3 +138,21 @@ workspace and uses fake tokens only. Dashboard DOM fakes verify mode-aware check
 seed controls, poll times/errors and escaping. Packaging fixtures verify polling-only acceptance
 and missing detector/group/SeaTalk rejection. Real GitHub permissions/responses, Demo System outbound
 HTTPS and actual SeaTalk group delivery remain unverified by offline checks.
+
+## Durable GitHub registry
+
+When GITHUB_REPOS_SPREADSHEET_ID (default Tasks spreadsheet ID) is present, create the
+GITHUB_REPOS_SHEET_NAME tab (default GitHubRepos) manually. A:E headers are `Repo | Added By |
+Added At | PR Heads | Last Poll At`. The shared service account needs Editor. No headers are
+written, and Tasks/Feedback columns and write flags are independent.
+The Sheet loads before polling, replaces local files as source of truth, and read/validation
+failures block polling and all writes until a later read succeeds. Registrations append; removal
+clears and rewrites only A2:E through the shared client queue. Failed rewrites keep the desired
+block in memory for retry. PR heads update only D:E when initialized/heads change, with pending
+writes retried after failures. Last Poll At in Sheets records the last changed-state write,
+while dashboard poll timestamps remain current. JSON is below 40000 characters; oldest PR
+numbers are dropped with a truncated flag. Seeds merge read-only and are never inserted into
+Sheets; seed-only heads therefore remain process-local. Existing registered seed rows retain heads.
+With no spreadsheet configured, both atomic local files remain available for development.
+Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
+head writes, retry, cap and restart persistence; no deployed Google access is verified.

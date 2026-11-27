@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { normalizeRepoName, repoKey } from "./github-webhook.js";
+import { createGithubSheetRegistry } from "./github-sheets.js";
 
 const MAX_REPOS = 200;
 
 // Registered repositories persist in one small JSON file written atomically.
-function createGithubRepoRegistry({ path, seeds = "", now = () => new Date() } = {}) {
+function createGithubRepoRegistry({ path, seeds = "", now = () => new Date(), sheets } = {}) {
+  if (sheets?.spreadsheetId) return createGithubSheetRegistry({ sheets, seeds, now });
   const repos = new Map();
   let loadError = "";
 
@@ -79,7 +81,7 @@ function createGithubRepoRegistry({ path, seeds = "", now = () => new Date() } =
     return { ok: true, repo: entry };
   }
 
-  return { add, has, list, remove, get loadError() { return loadError; } };
+  return { add, has, list, remove, storage: "file local", get loadError() { return loadError; } };
 }
 
 export { createGithubRepoRegistry };

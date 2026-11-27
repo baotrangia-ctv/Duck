@@ -368,10 +368,10 @@ Node cannot fix that request. Polling uses outbound HTTPS to api.github.com (or 
 Enterprise API) and needs outbound access verified separately on Demo System.
 
 Polling latency is normally up to the interval plus cycle duration; a PR opened and closed
-between polls can be missed. Initial baseline sends no old PR alerts. Loss of the state file,
-including a fresh ZIP without restored .data, creates another silent baseline. Keep state on
-durable storage to preserve cursors. An unreadable file blocks polling until fixed. Configured
-seeds retain repo registration after a fresh ZIP; file-only registrations need restore.
+between polls can be missed. Initial baseline sends no old PR alerts. The configured GitHubRepos Sheet preserves registrations and heads across fresh ZIPs. In local
+file fallback, losing the state file creates another silent baseline; retain both files to preserve
+registrations and cursors. A Sheet read failure blocks polling and retries later. Seed-only repos
+retain registration across deploys but rebaseline because read-only seeds are never inserted.
 
 GitHub rate limits include other uses of the same token. Start around 25 repos at 30 seconds or increase the interval;
 the 200-repo registration cap is not a throughput promise. Three pages cap the listing at 300 PRs;
@@ -394,3 +394,21 @@ warn without changing the interval. This leaves headroom under the 5000 authenti
 budget; pagination, comparisons and other token usage consume more. Do not rely on 304 exemptions.
 GitHub list responses can lag a push by a few seconds to about a minute; 30 seconds bounds our
 scheduled wait, not GitHub's visibility delay or total end-to-end latency.
+
+## Durable GitHub registry
+
+When GITHUB_REPOS_SPREADSHEET_ID (default Tasks spreadsheet ID) is present, create the
+GITHUB_REPOS_SHEET_NAME tab (default GitHubRepos) manually. A:E headers are `Repo | Added By |
+Added At | PR Heads | Last Poll At`. The shared service account needs Editor. No headers are
+written, and Tasks/Feedback columns and write flags are independent.
+The Sheet loads before polling, replaces local files as source of truth, and read/validation
+failures block polling and all writes until a later read succeeds. Registrations append; removal
+clears and rewrites only A2:E through the shared client queue. Failed rewrites keep the desired
+block in memory for retry. PR heads update only D:E when initialized/heads change, with pending
+writes retried after failures. Last Poll At in Sheets records the last changed-state write,
+while dashboard poll timestamps remain current. JSON is below 40000 characters; oldest PR
+numbers are dropped with a truncated flag. Seeds merge read-only and are never inserted into
+Sheets; seed-only heads therefore remain process-local. Existing registered seed rows retain heads.
+With no spreadsheet configured, both atomic local files remain available for development.
+Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
+head writes, retry, cap and restart persistence; no deployed Google access is verified.

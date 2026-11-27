@@ -51,6 +51,7 @@ server bind is 0.0.0.0:3030 and requires `TASKS_SEATALK_SIGNING_SECRET`.
 | src/session.js | Signed, sliding dashboard session cookies |
 | src/google-login.js | Google login state, token exchange, verified-email allowlisting |
 | src/access-control.js | Dashboard/API route-role table and same-origin checks |
+| src/github-sheets.js | Dedicated GitHubRepos A:E registry and heads, queued RAW writes and fail-closed startup |
 | src/github-webhook.js, src/github-repos.js, src/github-watch.js, src/github-poller.js | GitHub webhook/poll detection, registered/seed repos, persisted cursors and shared SeaTalk alerts |
 | src/thread-sessions.js | In-memory thread/task model and routing |
 | src/confirmation-auth.js | Identity checks for confirmations and updates |

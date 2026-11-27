@@ -45,6 +45,7 @@ import { isBotAddressed } from "./src/message-mentions.js";
 import { createNoPicFlow } from "./src/no-pic-flow.js";
 import { createGithubRepoRegistry } from "./src/github-repos.js";
 import { createGithubPoller } from "./src/github-poller.js";
+import { GithubSheetsClient } from "./src/github-sheets.js";
 import { createGithubWatcher } from "./src/github-watch.js";
 import { parseReminderCommand, handleTaskReminder } from "./src/task-reminder.js";
 import { parseConfirmationButtonValue } from "./src/confirmation-routing.js";
@@ -206,6 +207,11 @@ const googleLogin = createGoogleLogin({
 });
 // GitHub PR alerts use a dedicated outbound-only SeaTalk app.
 const githubRegistry = createGithubRepoRegistry({
+  sheets: new GithubSheetsClient({
+    spreadsheetId: process.env.GITHUB_REPOS_SPREADSHEET_ID || runtimeEnv.TASKS_GOOGLE_SHEETS_SPREADSHEET_ID || "",
+    sheetName: process.env.GITHUB_REPOS_SHEET_NAME || "GitHubRepos",
+    tokenProvider: googleTokenProvider,
+  }),
   path: resolve(root, process.env.GITHUB_REPOS_PATH || ".data/github-repos.json"),
   seeds: process.env.GITHUB_WATCH_REPOS || "",
 });
@@ -1772,8 +1778,10 @@ const server = createServer(async (request, response) => {
     }
     const result = request.method === "POST"
       ? await githubWatcher.addRepo(body?.repo, { addedBy: request.auth?.email || "" })
-      : githubWatcher.removeRepo(body?.repo);
-    sendJson(response, result.ok ? 200 : result.status, result.ok ? { ok: true, repo: result.repo } : { ok: false, error: result.error });
+      : await githubWatcher.removeRepo(body?.repo);
+    sendJson(response, result.ok ? 200 : result.status, result.ok
+      ? { ok: true, repo: result.repo, sheetWriteSucceeded: result.sheetWriteSucceeded ?? null }
+      : { ok: false, error: result.error, sheetWriteSucceeded: result.sheetWriteSucceeded ?? null });
     return;
   }
 
@@ -1817,12 +1825,14 @@ const server = createServer(async (request, response) => {
   sendJson(response, 405, { ok: false, error: "Method không được hỗ trợ" });
 });
 
-server.listen(port, host, () => {
+server.listen(port, host, async () => {
   console.log(`[Craftland] Duck SeaTalk inbox: http://localhost:${port}`);
   console.log(`Server bind: ${host}:${port}`);
   console.log(`Webhook callback: http://localhost:${port}/callback`);
   if (signingSecret) console.log("SeaTalk signature verification: enabled");
   if (process.env.GITHUB_WEBHOOK_SECRET) console.log(`GitHub webhook: http://localhost:${port}/webhook/github`);
+  await githubRegistry.ensureLoaded?.();
+  githubWatcher.publishRepos();
   githubPoller.start();
 });
 

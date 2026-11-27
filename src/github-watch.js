@@ -89,6 +89,7 @@ function createGithubWatcher({
       groupConfigured: Boolean(groupId),
       seatalkConfigured: Boolean(seatalk?.isConfigured?.()),
       registryError: registry.loadError || "",
+      registryStorage: registry.storage || "file local",
       repos: registry.list().map((entry) => ({ ...entry, ...poller?.repoStatus(entry.repo), lastDeliveryAt: lastDelivery.get(repoKey(entry.repo)) || null })),
     };
   }
@@ -230,21 +231,21 @@ function createGithubWatcher({
       if (!checked.ok) return checked;
       repo = checked.repo;
     }
-    const result = registry.add(repo, options);
+    const result = await registry.add(repo, options);
     if (result.ok) {
-      poller?.resetRepo(result.repo.repo);
-      publishRepos();
+      await poller?.resetRepo(result.repo.repo);
     }
+    publishRepos();
     return result;
   }
 
-  function removeRepo(repo) {
-    const result = registry.remove(repo);
+  async function removeRepo(repo) {
+    const result = await registry.remove(repo);
     if (result.ok) {
       lastDelivery.delete(repoKey(result.repo.repo));
-      poller?.resetRepo(result.repo.repo);
-      publishRepos();
+      await poller?.resetRepo(result.repo.repo);
     }
+    publishRepos();
     return result;
   }
 

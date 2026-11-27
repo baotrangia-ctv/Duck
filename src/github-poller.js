@@ -38,9 +38,10 @@ function createGithubPoller({
       stateError = "Không đọc được trạng thái poll GitHub. Hãy sửa file trạng thái.";
     }
   }
-  if (enabled) load();
+  if (enabled && !registry.ensureLoaded) load();
 
-  function persist() {
+  async function persist() {
+    if (registry.saveStates) { await registry.saveStates(states); return; }
     if (!enabled || !path || stateError) return;
     try {
       mkdirSync(dirname(path), { recursive: true });
@@ -82,7 +83,7 @@ function createGithubPoller({
   function repoStatus(repo) {
     const entry = states[repoKey(repo)];
     return { initialized: entry?.initialized || false, lastPollAt: entry?.lastPollAt || null,
-      lastError: entry?.lastError || "", truncated: entry?.truncated || false };
+      lastError: entry?.lastError || "", stateWarning: registry.stateError?.(repo) || "", truncated: entry?.truncated || false };
   }
 
   async function request(relative, { etag, allow404 = false } = {}) {
@@ -211,16 +212,24 @@ function createGithubPoller({
         : [NO_ACCESS, "Không kết nối được GitHub API hoặc yêu cầu đã hết thời gian.", "Phản hồi danh sách PR không hợp lệ.", "Phản hồi GitHub API không hợp lệ.", "Liên kết phân trang GitHub không hợp lệ."].includes(error.message) || /^GitHub API gặp lỗi \(HTTP \d+\)\.$/.test(error.message) ? error.message : "Không xử lý được phản hồi GitHub API.";
     } finally {
       entry.lastPollAt = now().toISOString();
-      persist();
+      await persist();
     }
   }
 
   async function cycle() {
     if (!enabled || running || invalidToken || pausedUntil > now().getTime()) return false;
-    if (stateError) load();
-    if (stateError) { watcher.publishRepos(); return false; }
     running = true;
     try {
+      if (registry.ensureLoaded) {
+        if (!await registry.ensureLoaded()) return false;
+        if (!sheetStateLoaded) {
+          states = Object.assign(Object.create(null), registry.getStates());
+          sheetStateLoaded = true;
+        }
+        // Also retry dirty writes when the subsequent GitHub read fails or returns 304.
+        await persist();
+      } else if (stateError) load();
+      if (stateError) return false;
       for (const { repo } of registry.list()) {
         if (invalidToken || pausedUntil > now().getTime() || stateError) break;
         await pollRepo(repo);
@@ -228,6 +237,8 @@ function createGithubPoller({
       return true;
     } finally { running = false; watcher.publishRepos(); }
   }
+
+  let sheetStateLoaded = false;
 
   function schedule(delay) {
     nextPollAt = new Date(now().getTime() + delay).toISOString();
@@ -255,7 +266,7 @@ function createGithubPoller({
   }
   function stop() { started = false; clearTimer(timer); nextPollAt = null; }
   return { enabled, start, stop, cycle, status, repoStatus, checkRepo,
-    resetRepo(repo) { delete states[repoKey(repo)]; persist(); },
+    resetRepo(repo) { delete states[repoKey(repo)]; return persist(); },
   };
 }
 

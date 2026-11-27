@@ -47,6 +47,8 @@ Defaults below distinguish the runtime fallback from the value prefilled in .env
 | GitHub | GITHUB_SEATALK_ACCESS_TOKEN | empty | Alternative GitHub credential | Pre-issued token for GitHub PR only |
 | GitHub | GITHUB_WEBHOOK_SECRET | empty | For webhook mode | HMAC secret entered in each GitHub webhook; empty makes /webhook/github return 503 |
 | GitHub | GITHUB_ALERT_SEATALK_GROUP_ID | empty | For PR alerts | Fixed SeaTalk group that receives PR alerts; the dedicated GitHub PR bot must be a member |
+| GitHub | GITHUB_REPOS_SPREADSHEET_ID | TASKS_GOOGLE_SHEETS_SPREADSHEET_ID | For durable registry | Dedicated A:E tab using the shared service account; no Tasks/Feedback write flag |
+| GitHub | GITHUB_REPOS_SHEET_NAME | GitHubRepos | No | Create manually with Repo, Added By, Added At, PR Heads, Last Poll At headers |
 | GitHub | GITHUB_REPOS_PATH | .data/github-repos.json | No | Resolved relative to repo root; registered repositories, written by the dashboard |
 | GitHub | GITHUB_TOKEN | empty | For polling mode | GitHub PAT; enables outbound polling independently of webhook mode; never exposed through status/events |
 | GitHub | GITHUB_POLL_INTERVAL_SECONDS | 30 | No | Clamped to 30–3600 seconds; first cycle after about 10 seconds |
@@ -413,8 +415,8 @@ repository explicitly; organization approval may also be required. Classic PATs 
 repository access (including repo scope for private repositories). Rotate/replace the token privately
 and restart after expiry or a 401. GITHUB_TOKEN is distinct from GITHUB_SEATALK_ACCESS_TOKEN.
 The POST registration check returns a Vietnamese 400 for inaccessible repos or invalid tokens;
-webhook-only registration stays local. GET /api/github and SSE include mode/poll health, never PATs.
+webhook-only registration uses the same configured registry. GET /api/github and SSE include mode/poll health, never PATs.
 
 At the default 30 seconds, more than 25 repositories triggers a budget warning. The dashboard
 registration cap remains 200 including configured seeds; compare calls and pagination consume extra
-requests. Seeds survive a ZIP with empty .data; restore the poll state too to retain cursors.
+requests. Sheet registrations and heads survive fresh ZIPs. With no configured Sheet, restore both local files to retain cursors.

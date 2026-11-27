@@ -369,7 +369,7 @@ language heuristics, not general grammatical analysis; new phrasings need regres
 ## GitHub PR alerts
 
     owner registers owner/name on the dashboard GitHub PR tab
-      -> .data/github-repos.json (GITHUB_REPOS_PATH), atomic temp-file rename
+      -> configured GitHubRepos Sheet (A:E); atomic local file only without a Sheet
     repo admin adds a GitHub webhook: Payload URL /webhook/github, application/json,
       Secret = GITHUB_WEBHOOK_SECRET, event "Pull requests"
     GitHub POST /webhook/github
@@ -399,7 +399,7 @@ There is no Tasks credential fallback and no inbound SeaTalk callback for this b
 
 GITHUB_TOKEN independently enables src/github-poller.js. Server startup reports webhook, polling,
 both, or disabled. Owner registration first GETs /repos/owner/name and stores the canonical
-full_name. GITHUB_WATCH_REPOS seeds merge with file registrations and cannot be deleted through
+full_name. GITHUB_WATCH_REPOS seeds merge with stored registrations and cannot be deleted through
 the dashboard. All alerts still use the dedicated GitHub bot and fixed SeaTalk group.
 
 After about 10 seconds the injected scheduler runs a cycle; later cycles wait the clamped 30–3600
@@ -421,7 +421,7 @@ Both detectors use the watcher's queueAlert path, shared in-flight delivery and 
 cache. Events include source webhook or poll and use the same SSE/event history. Polling advances
 a PR head only after send success or successful dedupe. Failed/unconfigured sends keep the old
 head and clear the ETag, allowing retry even if GitHub's list has not changed. State persists
-atomically after each repo, so a crash after delivery but before persistence may send again after
+after each changed repo in Sheets (atomically in file fallback), so a crash after delivery but before persistence may send again after
 restart: delivery is at least once. Dedupe history is process-local, not a durable delivery ledger.
 
 401 stops polling until restart. A rate-limited 403/429 with remaining zero or Retry-After pauses
@@ -429,3 +429,21 @@ all repos until the later reset/retry deadline plus five seconds. Other access/n
 errors remain per repo and retry on the next cycle. An unreadable or malformed state file blocks
 polling and is never overwritten; repair or deliberately restore it to resume. The dashboard shows
 mode health, baseline status, last poll/error, truncation, next cycle and API pause.
+
+## Durable GitHub registry
+
+When GITHUB_REPOS_SPREADSHEET_ID (default Tasks spreadsheet ID) is present, create the
+GITHUB_REPOS_SHEET_NAME tab (default GitHubRepos) manually. A:E headers are `Repo | Added By |
+Added At | PR Heads | Last Poll At`. The shared service account needs Editor. No headers are
+written, and Tasks/Feedback columns and write flags are independent.
+The Sheet loads before polling, replaces local files as source of truth, and read/validation
+failures block polling and all writes until a later read succeeds. Registrations append; removal
+clears and rewrites only A2:E through the shared client queue. Failed rewrites keep the desired
+block in memory for retry. PR heads update only D:E when initialized/heads change, with pending
+writes retried after failures. Last Poll At in Sheets records the last changed-state write,
+while dashboard poll timestamps remain current. JSON is below 40000 characters; oldest PR
+numbers are dropped with a truncated flag. Seeds merge read-only and are never inserted into
+Sheets; seed-only heads therefore remain process-local. Existing registered seed rows retain heads.
+With no spreadsheet configured, both atomic local files remain available for development.
+Offline github-sheets tests cover load ordering, fail-closed reads, mutation queues, change-only
+head writes, retry, cap and restart persistence; no deployed Google access is verified.

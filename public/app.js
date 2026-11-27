@@ -246,6 +246,7 @@ function renderGithub() {
       if (!entry.initialized) details.push("Đang tạo baseline");
       if (entry.truncated) details.push("Danh sách PR đã rút gọn");
       if (entry.lastError) details.push(entry.lastError);
+      if (entry.stateWarning) details.push(entry.stateWarning);
     }
     return `<li><div><span class="github-repo-name">${escapeHtml(entry.repo)}</span><span class="github-repo-meta">${escapeHtml(details.join(" · "))}</span></div>${owner && !entry.fromConfig ? `<button class="ghost-button" type="button" data-repo="${escapeHtml(entry.repo)}">Gỡ</button>` : ""}</li>`;
   }).join("");
@@ -263,6 +264,7 @@ function renderGithub() {
     + (github.polling?.budgetWarning ? `<li data-ok="false">! ${escapeHtml(github.polling.budgetWarning)}</li>` : "")
     + (nextPoll ? `<li>${escapeHtml(nextPoll)}</li>` : "")
     + (pollStatus ? `<li data-ok="false">! ${escapeHtml(pollStatus)}</li>` : "")
+    + `<li>${escapeHtml(github.registryStorage || "file local")}</li>`
     + (github.registryError ? `<li data-ok="false">! ${escapeHtml(github.registryError)}</li>` : "");
   $("#githubStatusIcon").textContent = checks.every(([ok]) => ok) && !github.registryError && !pollStatus ? "✓" : "!";
   $("#githubEventEmpty").style.display = events.length ? "none" : "grid";
