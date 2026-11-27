@@ -22,6 +22,7 @@ function setup({ role = "owner", hash = "#tasks", remembered = "tasks" } = {}) {
   }
   const tabs = ["tasks", "feedback"].map((bot) => { const tab = node(`#${bot}Tab`); tab.dataset.bot = bot; return tab; });
   const globals = {
+    URL,
     document: { querySelector: node, querySelectorAll: () => tabs, createElement: () => node() },
     window: { location: { origin: "http://localhost", hash, assign() {} }, addEventListener: (name, handler) => { events[name] = handler; } },
     localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -194,4 +195,38 @@ test("GitHub setup explains both detectors without collecting credentials", () =
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /id="github(?:Webhook|Polling)Setup" hidden/);
   for (const text of ["Thêm Webhook trên GitHub", "Thêm GitHub Token", "Fine-grained tokens", "Only select repositories", "Pull requests: Read-only", "Contents: Read-only", "Cần URL public", "managing-your-personal-access-tokens"]) assert.ok(html.includes(text), text);
+});
+
+test("GitHub event table has five columns and escaped commit summaries with restricted links", async () => {
+  const s = setup(); await new Promise((resolve) => setImmediate(resolve));
+  const show = (event) => {
+    s.globals.stream.onmessage({ data: JSON.stringify({ type: "snapshot", messages: [], github: { events: [event] } }) });
+    return s.node("#githubEventBody").innerHTML;
+  };
+  const event = { alertType: "PR_UPDATED", repo: "o/r", sender: "secret-sender", source: "poll", forcePush: true, commitTotal: 7,
+    commitDetails: Array.from({ length: 5 }, () => ({ sha: "a".repeat(40), message: "<img onerror=x>\nsecond line" })) };
+  let html = show(event);
+  assert.equal((html.match(/<td/g) || []).length, 5);
+  assert.match(html, /7 commit mới · force push/);
+  assert.equal((html.match(/ — /g) || []).length, 3);
+  assert.match(html, /… và 4 commit khác/);
+  assert.match(html, /&lt;img onerror=x&gt;/);
+  assert.match(html, /https:\/\/github.com\/o\/r\/commit\/a{40}/);
+  assert.match(html, /github-repo-meta">polling/);
+  assert.doesNotMatch(html, /secret-sender|second line|<img/);
+  html = show({ ...event, commitDetails: [], beforeSha: "a".repeat(40), headSha: "b".repeat(40) });
+  assert.match(html, /Commit mới \(aaaaaaa → bbbbbbb\)/);
+  assert.match(html, /compare\/a{40}\.\.\.b{40}/);
+  for (const repo of ["evil.test/o/r", "user@github.com/o", "../o"]) {
+    assert.doesNotMatch(show({ ...event, repo }), /href=/);
+  }
+  assert.doesNotMatch(show({ ...event, commitDetails: [{ sha: "<bad>", message: "ok" }] }), /href=/);
+  assert.doesNotMatch(show({ ...event, commitDetails: [], beforeSha: "bad!", headSha: "abcdef0" }), /href=/);
+  assert.doesNotMatch(show({ url: "https://user:pass@github.com/o/r", alertType: "PR_OPENED" }), /href=/);
+  for (const [alertType, label] of [["PR_OPENED", "PR mới"], ["PR_REOPENED", "PR mở lại"]]) assert.ok(show({ alertType, draft: true }).includes(`${label} (draft)`));
+  assert.match(show({ status: "ping" }), /Ping/);
+  const markup = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const header = markup.match(/id="githubEventTable">([\s\S]*?)<tbody/)[1];
+  assert.equal((header.match(/<th>/g) || []).length, 5);
+  assert.doesNotMatch(header, /NGƯỜI GỬI/);
 });

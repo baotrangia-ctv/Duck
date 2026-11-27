@@ -190,3 +190,13 @@ test("GitHub routes: public signed webhook, viewer status and owner-only repo ch
     }
   }
 });
+
+test("poll event snapshots and SSE retain bounded commit details and flags", async () => {
+  const s = setup();
+  await s.watcher.recordAlert({ id: "details", repo: "owner/repo", type: "PR_UPDATED", draft: true, forcePush: true, commitTotal: 12,
+    commitDetails: Array.from({ length: 12 }, (_, index) => ({ sha: "a".repeat(40), message: `change ${index}` })) });
+  for (const event of [s.watcher.snapshot().events[0], s.packets.find((p) => p.type === "github_event").event]) {
+    assert.equal(event.commitDetails.length, 5);
+    assert.equal(event.commitTotal, 12); assert.equal(event.draft, true); assert.equal(event.forcePush, true);
+  }
+});

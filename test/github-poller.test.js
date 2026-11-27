@@ -74,7 +74,7 @@ test("baseline is silent, then opened and changed heads use shared alerts and co
   assert.equal(event.beforeSha, sha("a"));
   assert.equal(event.source, "poll");
   assert.equal(event.forcePush, false);
-  assert.equal(event.commitDetails.length, 20);
+  assert.equal(event.commitDetails.length, 5);
   assert.equal(event.commitDetails[0].message.length, 100);
   assert.equal(event.truncated, true);
   const text = s.sent.at(-1).message.interactive_message.elements[1].description.text;

@@ -179,7 +179,7 @@ function createGithubWatcher({
     const retry = retries.get(alert.id);
     if (retry) return queueAlert(retry.record, retry.alert);
     const record = addEvent({
-      ...alert, id: `gh-${now().getTime()}-${++sequence}`, receivedAt: now().toISOString(),
+      ...alert, commitDetails: Array.isArray(alert.commitDetails) ? alert.commitDetails.slice(0, 5) : [], id: `gh-${now().getTime()}-${++sequence}`, receivedAt: now().toISOString(),
       source, event: "pull_request", action: alert.type === "PR_UPDATED" ? "synchronize" : "opened",
       status: "accepted", reason: null, alertType: alert.type, alertStatus: "queued", alertError: "",
     });
@@ -227,6 +227,7 @@ function createGithubWatcher({
       status: result.status,
       reason: result.reason,
       alertType: result.alert?.type || null,
+      draft: Boolean(result.alert?.draft),
       headSha: result.alert?.headSha || null,
       beforeSha: result.alert?.beforeSha || null,
       alertStatus: result.alert ? "queued" : "none",

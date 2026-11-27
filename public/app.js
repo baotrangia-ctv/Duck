@@ -214,7 +214,7 @@ const githubReasonLabels = { unhandled_event: "event không theo dõi", unhandle
 const githubAlertLabels = { none: "—", ignored: "Bỏ qua", queued: "Đang chờ", sending: "Đang gửi", sent: "Đã gửi", failed: "Gửi lỗi", given_up: "Bỏ qua sau nhiều lần gửi lỗi", duplicate: "Trùng, không gửi lại", not_configured: "Chưa cấu hình" };
 
 function githubEventLabel(item) {
-  if (item.alertType) return githubTypeLabels[item.alertType] || item.alertType;
+  if (item.alertType) return (githubTypeLabels[item.alertType] || item.alertType) + (item.draft && ["PR_OPENED", "PR_REOPENED"].includes(item.alertType) ? " (draft)" : "");
   const action = item.action ? ` · ${item.action}` : "";
   const reason = githubReasonLabels[item.reason] ? ` (${githubReasonLabels[item.reason]})` : "";
   return `${githubStatusLabels[item.status] || item.status || item.event}${action}${reason}`;
@@ -223,8 +223,38 @@ function githubEventLabel(item) {
 function safeGithubUrl(value) {
   try {
     const url = new URL(String(value || ""));
-    return url.protocol === "https:" && url.hostname === "github.com" ? url.href : "";
+    return url.origin === "https://github.com" && !url.username && !url.password ? url.href : "";
   } catch { return ""; }
+}
+
+function githubEventDetails(item) {
+  const link = (label, url) => {
+    const safe = safeGithubUrl(url);
+    return safe ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>` : escapeHtml(label);
+  };
+  const validSha = (sha) => /^[a-f0-9]{7,64}$/i.test(sha || "");
+  const validRepo = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(item.repo || "");
+  let html = escapeHtml(githubEventLabel(item));
+  if (item.alertType === "PR_UPDATED") {
+    const commits = Array.isArray(item.commitDetails) ? item.commitDetails : [];
+    if (commits.length) {
+      const total = Math.max(commits.length, Number.isSafeInteger(item.commitTotal) ? item.commitTotal : 0);
+      html = escapeHtml(`${total} commit mới${item.forcePush ? " · force push" : ""}`);
+      for (const commit of commits.slice(0, 3)) {
+        const sha = String(commit.sha || "");
+        const label = sha.slice(0, 7);
+        const shaHtml = validRepo && validSha(sha) ? link(label, `https://github.com/${item.repo}/commit/${sha}`) : escapeHtml(label);
+        html += `<span class="github-commit">${shaHtml} — ${escapeHtml(String(commit.message || "").split(/\r?\n/)[0])}</span>`;
+      }
+      if (total > 3) html += `<span class="github-commit">… và ${total - Math.min(3, commits.length)} commit khác</span>`;
+    } else {
+      const label = `Commit mới (${String(item.beforeSha || "?").slice(0, 7)} → ${String(item.headSha || "?").slice(0, 7)})`;
+      html = validRepo && validSha(item.beforeSha) && validSha(item.headSha)
+        ? link(label, `https://github.com/${item.repo}/compare/${item.beforeSha}...${item.headSha}`) : escapeHtml(label);
+      if (item.forcePush) html += " · force push";
+    }
+  }
+  return `${html}<span class="github-repo-meta">${item.source === "poll" ? "polling" : "webhook"}</span>`;
 }
 
 function renderGithub() {
@@ -279,7 +309,7 @@ function renderGithub() {
     const error = item.alertError ? `<span class="github-alert-error">${escapeHtml(item.alertError)}</span>` : "";
     const attempts = item.attempts ? `<span class="github-repo-meta">${escapeHtml(`${item.attempts} lần thử · ${formatDate(item.lastAttemptAt)}`)}</span>` : "";
     const form = item.alertForm ? `<span class="github-repo-meta">${item.alertForm === "fallback" ? "Không có nút (fallback)" : "Có nút mở liên kết"}</span>` : "";
-    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td>${escapeHtml(`${githubEventLabel(item)} · ${item.source === "poll" ? "polling" : "webhook"}`)}</td><td>${escapeHtml(item.sender || "—")}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${attempts}${form}${error}</td></tr>`;
+    return `<tr><td>${escapeHtml(formatDate(item.receivedAt))}</td><td>${escapeHtml(item.repo || "—")}</td><td>${prCell}</td><td class="github-event-details">${githubEventDetails(item)}</td><td>${escapeHtml(githubAlertLabels[item.alertStatus] || item.alertStatus || "—")}${attempts}${form}${error}</td></tr>`;
   }).join("");
 }
 
